@@ -1,6 +1,6 @@
 # Mac Remote: plan
 
-Control my MacBook from my phone, from anywhere: lock it, change volume and brightness, toggle Wi-Fi and Bluetooth and the other Control Center settings, see their live state, and wake it up and keep it awake even when it's asleep with the lid closed somewhere else. No third-party apps on either device. Everything here is built by us.
+Control my MacBook from my phone, from anywhere: lock it, change volume and brightness, toggle Wi-Fi and Bluetooth and the other Control Center settings, and see their live state. Later, wake it and keep it awake even when it's asleep with the lid closed somewhere else (stretch goal below). No third-party apps on either device. Everything here is built by us.
 
 The Mac is a 13" MacBook Pro, M2 (Mac14,7), on macOS 26.5.
 
@@ -13,7 +13,8 @@ The Mac is a 13" MacBook Pro, M2 (Mac14,7), on macOS 26.5.
 | Screen sharing | No. |
 | Mac controlling the phone | Dropped. |
 | Where the web app lives | On a small always-on relay server, not on the Mac. See "Why a relay". |
-| Mac side | A Swift menu bar app (same Swift Package + `build.sh` setup as the other tools in `laptop-tools/`), plus a small root helper for the settings that need root. |
+| Mac side | A Swift menu bar app (same Swift Package + `build.sh` setup as the other tools in `laptop-tools/`). |
+| First version | Assumes the Mac is awake with the lid open. Waking it from sleep is a stretch goal. |
 | What the Mac may run | A fixed list of commands. The relay can never send arbitrary shell commands, so someone who breaks into the relay can only press the same buttons I can. |
 
 ## Why a relay
@@ -62,53 +63,49 @@ Each control has a way to set it and a way to read it back (for live state). "Ro
 | Keyboard backlight | Private CoreBrightness `KeyboardBrightnessClient` | same |
 | Wi-Fi on/off | CoreWLAN `CWInterface.setPower` | CoreWLAN, plus current network name |
 | Bluetooth on/off | Private `IOBluetoothPreferenceSetControllerPowerState` | `IOBluetoothPreferenceGetControllerPowerState` |
-| Dark mode | AppleScript via System Events | `defaults read -g AppleInterfaceStyle` / `NSApp.effectiveAppearance` |
+| Dark mode | Private SkyLight `SLSSetAppearanceThemeLegacy` | `defaults read -g AppleInterfaceStyle` / `NSApp.effectiveAppearance` |
 | Night Shift | Private CoreBrightness `CBBlueLightClient` | same |
 | Do Not Disturb / Focus | Run a macOS shortcut with `shortcuts run` (no public API to set Focus) | Read `~/Library/DoNotDisturb/DB/Assertions.json` (needs Full Disk Access) |
 | Low Power Mode | Root: `pmset -a lowpowermode 1` | `ProcessInfo.isLowPowerModeEnabled` |
-| Media play/pause/next | Simulated media keys | Now-playing title (private MediaRemote, best effort) |
+| Media play/pause/next | Private MediaRemote `MRMediaRemoteSendCommand` | Now-playing title (private MediaRemote, best effort) |
 | Battery | n/a | IOKit power sources: %, charging, time left |
-| Keep awake | Root: see below | `pmset -g` / power assertions |
+| Keep awake (lid open) | IOKit power assertion, like `caffeinate` | whether our assertion is held |
 | Restart, shut down | AppleScript to System Events (asks apps to save) | n/a |
 
-Wi-Fi off is a trap: if Wi-Fi is the only connection, turning it off cuts the Mac off from the relay and it can't be turned back on remotely. The plan is to refuse "Wi-Fi off" unless another network (Ethernet, iPhone USB) is up, or to accept it only as "Wi-Fi off for N minutes" with the helper turning it back on by itself.
+Wi-Fi off is a trap: if Wi-Fi is the only connection, turning it off cuts the Mac off from the relay and it can't be turned back on remotely. The plan is to refuse "Wi-Fi off" unless another network (Ethernet, iPhone USB) is up, or to accept it only as "Wi-Fi off for N minutes" with the Mac turning it back on by itself.
 
 Lock needs the Accessibility permission if we end up simulating Ctrl-Cmd-Q, so the private call is preferred.
 
-## Wake and keep awake
+## First version: Mac awake, lid open
 
-This is the hard part. There are two separate problems.
+The first version assumes the Mac is awake with the lid open and online (Wi-Fi, Ethernet or a hotspot). The phone can be on any network, cellular included. If the Mac goes to sleep, the phone shows "offline, last seen at …" and the last known state.
 
-### Keeping it awake (straightforward)
-- `caffeinate` style power assertions keep it awake with the lid open, but closing the lid on battery still sleeps the Mac.
-- `sudo pmset -a disablesleep 1` keeps it awake with the lid closed, on battery, with no display. That goes through the root helper.
-- Safety limits, because an awake Mac in a closed bag gets hot and drains: every "keep awake" has an end time, the helper turns it off by itself below a battery floor (say 20%) and when the Mac reports thermal pressure, and it's always off again after a restart.
+"Keep awake" in this version is a normal power assertion (what `caffeinate` does): it stops idle sleep while the lid is open and needs no root.
 
-### Waking it from sleep (needs testing)
-A sleeping Mac has no running code of ours, so it can't hear the relay. Apple's own services (Find My, iMessage) can reach it during sleep, but third-party code can't use those paths. The options:
+## Stretch goal: wake it and keep it awake from far away
 
-1. **Scheduled dark wakes (main plan).** Before sleeping, the helper books the next wake with `pmset schedule wake "<time>"`. On each wake the helper does one quick check-in with the relay: "anything for me?" If "wake and stay awake" is waiting, it takes over with `disablesleep` and the lid-closed awake mode above. If not, it books the next wake and lets the Mac sleep again. Latency is the check-in interval. Every 5 minutes is my first guess; the battery cost has to be measured. `pmset repeat` only allows one repeating event, which is why each wake books the next.
-2. **Wake on LAN.** `womp` is on, but magic packets wake Macs reliably only over Ethernet, and the relay can't send packets into my home network anyway. It would need an always-on device at home. Not doing this unless option 1 fails.
-3. **Apple push notifications.** macOS keeps a connection to Apple's push service during sleep (`tcpkeepalive` is on). Whether a silent push to our own app can wake the Mac is unknown, and it needs a paid Apple Developer account. A spike only if option 1's latency or battery cost turns out bad.
+For later, past the first version. A sleeping Mac's CPU is off, so none of our code runs and nothing on the Mac can hear the relay. Only the lid, keyboard, power button, a timer, plugging in the charger, a paired Bluetooth keyboard nearby, and the Wi-Fi chip (for a small set of packets macOS sets up before sleeping) can wake it. Disabling SIP or patching macOS doesn't add a wake button, because that choice happens in hardware while the code is off.
 
-Things to verify before building on option 1 (spike 1):
-- Do scheduled wakes fire with the lid closed on battery, in a bag? After hours of sleep the M2 goes into deeper standby (`standby 1`); do wakes still fire from there?
-- During a dark wake (screen stays off), does a root launchd daemon get to run and does the network come up long enough for one HTTPS request?
-- How much battery does one wake every 5, 10 and 15 minutes cost overnight?
-- Can the helper switch a dark wake into a full awake state with the lid closed?
+Approaches, roughly from least to most work:
 
-## Pieces to build
+1. **Stay reachable: never sleep.** `sudo pmset -a disablesleep 1` keeps the Mac awake with the lid closed and the screen off, on battery. No repeated wakes; instead a steady slow drain. Commands are instant and live state keeps working. Turned on by hand before leaving, or automatically when unplugged. Needs safety limits because a closed awake laptop in a bag gets hot: an end time, a battery floor (say 20%), off on thermal pressure, off after a restart. First step: measure the drain on this M2 with the lid closed and screen off.
+2. **Scheduled dark wakes.** Before sleeping, a root helper books the next wake with `pmset schedule wake "<time>"`. On each wake it checks in with the relay once; if "wake up" is waiting it switches to stay-reachable mode, otherwise it books the next wake and lets the Mac sleep. Latency equals the interval (maybe 5 minutes), and each wake costs battery. To verify: do the wakes fire with the lid closed on battery after hours in deep standby (`standby 1`), does a launchd daemon get to run during a dark wake, does the network come up long enough for one HTTPS request, and what does an overnight run cost in battery. `pmset repeat` allows only one repeating event, so each wake books the next.
+3. **Apple push notifications.** The Wi-Fi chip keeps Apple's push connection alive during sleep, which is how iMessage and Find My reach a sleeping Mac. Third-party apps receive pushes too, but developers report the app only runs once the Mac is woken by hand (developer.apple.com/forums/thread/829104). Needs the $99/year Apple Developer account. Probably doesn't work, but cheap to test once there's an account.
+4. **Our own offloaded connection (SIP off).** XNU has a private socket option, `TCP_KEEPALIVE_OFFLOAD` (0x211 in `bsd/netinet/tcp.h`), that hands a TCP connection's keepalives to the Wi-Fi firmware, the mechanism Apple's push daemon uses. If the Mac app's connection to the relay could use it, a command from the phone would wake the Mac instantly. Unknown: whether the kernel only allows it for Apple's own processes. First step: read the `setsockopt` handling in `bsd/netinet/tcp_usrreq.c` (no changes to the Mac). If it is gated by an entitlement, using it means turning off System Integrity Protection and code-signing enforcement on this laptop to give our app a private entitlement, which weakens its security and breaks some things (iPhone apps on the Mac, some DRM video).
+5. **Wake on LAN from a device at home.** `womp` is on, but magic packets only work from the same local network, and over Wi-Fi only when "Wake for network access" allows it on battery. Needs an always-on device at home that the relay can tell to send the packet. Only helps when the laptop is at home.
 
-1. **Spike: wake and keep awake.** Small scripts plus a launchd daemon that logs each scheduled wake and pings a test endpoint. Run overnight on battery with the lid closed. Its results decide the wake design.
-2. **Root helper.** A launchd daemon installed once (with an admin password prompt), talking to the menu bar app over XPC. Only knows a handful of commands: `disablesleep on/off`, `lowpowermode on/off`, `schedule next wake`, `sleep now`, and does the wake check-ins. Using a daemon rather than a sudoers rule, because it has to run during dark wakes when no user app is running.
-3. **Mac menu bar app.** Reads and sets every control in the table, watches for changes, long-polls the relay, posts state. The menu shows connection status, pairing, and the command log.
+If any of these lands, the plan grows a root helper (launchd daemon talking to the menu bar app over XPC) for `disablesleep`, `lowpowermode`, booking wakes and the check-ins, since it has to run when no user app is.
+
+## Pieces to build (first version)
+
+1. **Controls library + CLI.** A Swift library that reads and sets every control in the table, and a small `mr` command line tool to test each one by hand.
+2. **Mac menu bar app.** Uses the library, watches for changes, long-polls the relay, posts state. The menu shows connection status, pairing, and the command log.
+3. **Low Power Mode permission.** `pmset -a lowpowermode` needs root. In the first version a sudoers rule installed once allows exactly `/usr/bin/pmset -a lowpowermode 0` and `1` for my user, nothing else.
 4. **Relay.** API for the Mac (long-poll, post state), API for the phone (state, send command), passkey login, token management, command queue with expiries.
-5. **Phone web app.** One screen of tiles in the layout of Control Center: sliders for volume and brightness, toggles for the rest, the "asleep since / last seen" line, and the wake and keep-awake buttons with their timers. Installable to the home screen.
+5. **Phone web app.** One screen of tiles in the layout of Control Center: sliders for volume and brightness, toggles for the rest, the "last seen" line. Installable to the home screen.
 6. **Control Center page.** A set of iOS shortcuts, one per button, and short instructions for adding them as Control Center controls.
 
 ## Open questions
 
 - Relay host: Vercel + Redis (fits what I already use) or Cloudflare Workers + Durable Objects (real WebSockets, a single always-on object per Mac)?
-- Check-in interval while asleep, and whether it changes with battery level (e.g. every 5 min on power, every 15 on battery).
-- Which controls make the first version and which come later. Suggested first version: lock, sleep, volume, brightness, Wi-Fi, Bluetooth, battery, keep awake, wake.
-- What the phone should show while a "wake" command is waiting for the Mac's next check-in (countdown to the next booked wake?).
+- Wi-Fi: leave the toggle out of the remote, or offer only "off for N minutes"?

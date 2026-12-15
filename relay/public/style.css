@@ -28,7 +28,11 @@ html, body {
   font: 17px/1.45 -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
+  /* Quick repeated taps on the controls shouldn't zoom the page. Pinch zoom still works. */
+  touch-action: manipulation;
 }
+
+button { touch-action: manipulation; }
 
 main {
   max-width: 460px;

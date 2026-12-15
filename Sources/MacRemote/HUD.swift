@@ -179,8 +179,11 @@ final class HUD {
             showing = true
             panel.alphaValue = reduceMotion ? 1 : 0
             panel.orderFrontRegardless()
+            // Start the fade on the next pass so the window is on screen, transparent, before it begins.
+            DispatchQueue.main.async { [weak self] in self?.fade(to: 1, duration: reduceMotion ? 0 : 0.15, curve: .easeOut) }
+        } else {
+            fade(to: 1, duration: reduceMotion ? 0 : 0.15, curve: .easeOut)
         }
-        fade(to: 1, duration: reduceMotion ? 0 : 0.12)
 
         hideTimer?.invalidate()
         hideTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: false) { [weak self] _ in
@@ -197,9 +200,11 @@ final class HUD {
         }
     }
 
-    private func fade(to alpha: CGFloat, duration: TimeInterval, then done: (@MainActor () -> Void)? = nil) {
+    private func fade(to alpha: CGFloat, duration: TimeInterval, curve: CAMediaTimingFunctionName = .easeInEaseOut,
+                      then done: (@MainActor () -> Void)? = nil) {
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = duration
+            ctx.timingFunction = CAMediaTimingFunction(name: curve)
             panel.animator().alphaValue = alpha
         }, completionHandler: { MainActor.assumeIsolated { done?() } })
     }

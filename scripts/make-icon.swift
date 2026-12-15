@@ -1,32 +1,42 @@
-// Draws relay/public/icon.png: a black keycap on aluminium with a lit laptop legend.
+// Draws relay/public/icon.png: a laptop on warm black whose screen is the screen saver's ribbed glass.
 import AppKit
+
+func color(_ hex: UInt32, _ alpha: CGFloat = 1) -> NSColor {
+    NSColor(srgbRed: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255,
+            blue: CGFloat(hex & 0xFF) / 255, alpha: alpha)
+}
 
 let size = 512.0
 let img = NSImage(size: NSSize(width: size, height: size))
 img.lockFocus()
-NSColor(red: 0xD7/255, green: 0xD9/255, blue: 0xDC/255, alpha: 1).setFill()
+
+color(0x170F0F).setFill()
 NSRect(x: 0, y: 0, width: size, height: size).fill()
-let cap = NSRect(x: 76, y: 70, width: 360, height: 360)
-let shadow = NSShadow()
-shadow.shadowOffset = NSSize(width: 0, height: -6)
-shadow.shadowBlurRadius = 10
-shadow.shadowColor = NSColor(white: 0, alpha: 0.3)
+
+// Lid and screen
+color(0x2B1C1B).setFill()
+NSBezierPath(roundedRect: NSRect(x: 108, y: 178, width: 296, height: 206), xRadius: 26, yRadius: 26).fill()
+let screen = NSRect(x: 124, y: 194, width: 264, height: 174)
+let screenPath = NSBezierPath(roundedRect: screen, xRadius: 13, yRadius: 13)
 NSGraphicsContext.saveGraphicsState()
-shadow.set()
-NSColor(red: 0x1D/255, green: 0x1D/255, blue: 0x1F/255, alpha: 1).setFill()
-NSBezierPath(roundedRect: cap, xRadius: 44, yRadius: 44).fill()
-NSGraphicsContext.restoreGraphicsState()
-let config = NSImage.SymbolConfiguration(pointSize: 170, weight: .regular)
-    .applying(.init(paletteColors: [NSColor(red: 1, green: 0xF6/255, blue: 0xE0/255, alpha: 1), .clear]))
-if let sym = NSImage(systemSymbolName: "laptopcomputer", accessibilityDescription: nil)?.withSymbolConfiguration(config) {
-    let glow = NSShadow()
-    glow.shadowBlurRadius = 18
-    glow.shadowColor = NSColor(red: 1, green: 0.94, blue: 0.78, alpha: 0.6)
-    NSGraphicsContext.saveGraphicsState()
-    glow.set()
-    sym.draw(in: NSRect(x: cap.midX - sym.size.width / 2, y: cap.midY - sym.size.height / 2, width: sym.size.width, height: sym.size.height))
-    NSGraphicsContext.restoreGraphicsState()
+screenPath.addClip()
+NSGradient(colorsAndLocations:
+    (color(0xEFB194), 0), (color(0xE27A5C), 0.45), (color(0xB8402F), 0.8), (color(0x8E2427), 1))!
+    .draw(in: screen, angle: 0)
+var x = screen.minX
+while x < screen.maxX {
+    color(0xFFECE2, 0.22).setFill(); NSRect(x: x, y: screen.minY, width: 1.5, height: screen.height).fill()
+    color(0x5A0F14, 0.28).setFill(); NSRect(x: x + 5.5, y: screen.minY, width: 1.5, height: screen.height).fill()
+    x += 10
 }
+NSGraphicsContext.restoreGraphicsState()
+
+// Base, with the notch for opening the lid
+color(0xD6C4BE).setFill()
+NSBezierPath(roundedRect: NSRect(x: 80, y: 146, width: 352, height: 26), xRadius: 13, yRadius: 13).fill()
+color(0x9C8580).setFill()
+NSBezierPath(roundedRect: NSRect(x: 226, y: 160, width: 60, height: 8), xRadius: 4, yRadius: 4).fill()
+
 img.unlockFocus()
 let rep = NSBitmapImageRep(data: img.tiffRepresentation!)!
 let png = rep.representation(using: .png, properties: [:])!

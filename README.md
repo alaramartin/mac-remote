@@ -5,7 +5,7 @@ Control this Mac from your phone: brightness, volume, keyboard light, lock, scre
 Three parts:
 
 - `relay/`: a Cloudflare Worker with one Durable Object. Serves the phone page, handles passkey sign-in, and passes commands and state between the phone and the Mac over WebSockets.
-- `Sources/MacRemote`: the menu bar app. Keeps a WebSocket open to the relay, runs commands, sends state when it changes.
+- `Sources/MacRemote`: the menu bar app. Keeps a WebSocket open to the relay, runs commands, sends state when it changes. Each change from the phone that the screen can show (volume, brightness, keyboard light, the toggles, media keys) also appears in a small card at the top right of the screen.
 - `Sources/MacControls` and `Sources/mr`: the code that reads and sets each control, and a command line tool for trying them.
 
 ## Setup

@@ -143,9 +143,10 @@ if (online) {
   await new Promise((res) => setTimeout(res, 1500));
   let st = (await call("/api/state", { headers: auth })).json.state;
   check("state shows new brightness", Math.abs(st.brightness - 0.5) < 0.01, String(st.brightness));
+  const nightShiftBefore = st.nightShift;
   r = await call("/api/command", { method: "POST", body: { action: "nightShift", value: "toggle" }, headers: auth });
   check("toggle night shift", r.json.ok, r.json.error);
-  r = await call("/api/command", { method: "POST", body: { action: "nightShift", value: "toggle" }, headers: auth });
+  r = await call("/api/command", { method: "POST", body: { action: "nightShift", value: nightShiftBefore }, headers: auth });
   await new Promise((res) => setTimeout(res, 1200));
 
   // Phone WebSocket

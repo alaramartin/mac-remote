@@ -8,6 +8,7 @@ final class RelayClient: NSObject, URLSessionWebSocketDelegate {
 
     var onStatus: ((Status) -> Void)?
     var onCommand: ((String, Bool) -> Void)?   // description, succeeded
+    var onApplied: ((Command) -> Void)?        // each command that ran
     private(set) var status: Status = .connecting { didSet { onStatus?(status) } }
 
     private var task: URLSessionWebSocketTask?
@@ -101,9 +102,11 @@ final class RelayClient: NSObject, URLSessionWebSocketDelegate {
               msg.type == "command", let id = msg.id, let wire = msg.command else { return }
         var reply: [String: Any] = ["type": "result", "id": id]
         do {
-            try wire.command().apply()
+            let command = try wire.command()
+            try command.apply()
             reply["ok"] = true
             onCommand?(wire.action, true)
+            onApplied?(command)
         } catch {
             reply["ok"] = false
             reply["error"] = "\(error)"

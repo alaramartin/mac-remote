@@ -103,7 +103,7 @@ If any of these lands, the plan grows a root helper (launchd daemon talking to t
 ## Pieces to build (first version)
 
 1. **Controls library + CLI.** A Swift library that reads and sets every control in the table, and a small `mr` command line tool to test each one by hand.
-2. **Mac menu bar app.** Uses the library, holds a WebSocket to the relay, sends state when it changes (checked every second). The menu shows connection status and the last command.
+2. **Mac menu bar app.** Uses the library, holds a WebSocket to the relay, sends state when it changes (checked every second). The menu shows connection status and the last command. Changes from the phone appear in an overlay card at the top right of the screen, in the same style as the phone page (`relay/DESIGN.md`); lock, sleep, screen off and starting the screen saver don't, since the screen goes away.
 3. **Low Power Mode permission.** `pmset -a lowpowermode` needs root. In the first version a sudoers rule installed once allows exactly `/usr/bin/pmset -a lowpowermode 0` and `1` for my user, nothing else.
 4. **Relay.** Mac WebSocket, phone WebSocket, HTTP API for Shortcuts, passkey login, token management.
 5. **Phone web app.** One screen of tiles in the layout of Control Center: sliders for volume and brightness, toggles for the rest, the "last seen" line. Installable to the home screen.

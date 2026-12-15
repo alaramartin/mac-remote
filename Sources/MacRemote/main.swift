@@ -31,6 +31,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let time = Date().formatted(date: .omitted, time: .shortened)
             self?.lastLine.title = ok ? "\(time): \(text)" : "\(time): failed, \(text)"
         }
+        relay.onApplied = { command in
+            if let content = HUDContent.after(command) { HUD.shared.show(content) }
+        }
         show(relay.status)
         relay.start()
     }

@@ -43,6 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .disconnected(let why): ("Disconnected: \(why)", "iphone.slash")
         }
         statusLine.title = title
+        NSLog("Mac Remote: %@", title)
         let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Mac Remote, \(title)")
         image?.isTemplate = true
         item.button?.image = image

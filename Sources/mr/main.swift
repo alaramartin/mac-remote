@@ -1,0 +1,50 @@
+import Foundation
+import MacControls
+
+// Test tool: `mr` prints the state as JSON, `mr <control> <value>` sets one control.
+let usage = """
+usage: mr                         print state as JSON
+       mr volume 0.4 | mute on|off | brightness 0.7 | keyboard 0.5
+       mr nightshift on|off | dark on|off | bluetooth on|off | lowpower on|off
+       mr wifi-off <minutes> | wifi-on | lock | display-sleep | sleep
+       mr media play|pause|toggle|next|previous
+"""
+
+func flag(_ s: String) -> Bool? { ["on": true, "off": false][s] }
+
+let args = Array(CommandLine.arguments.dropFirst())
+let enc = JSONEncoder()
+enc.outputFormatting = [.prettyPrinted, .sortedKeys]
+
+if args.isEmpty {
+    print(String(data: try enc.encode(MacState.read()), encoding: .utf8)!)
+    exit(0)
+}
+
+let value = args.count > 1 ? args[1] : ""
+let cmd: Command? = switch args[0] {
+case "volume": Double(value).map { .volume($0) }
+case "mute": flag(value).map { .mute($0) }
+case "brightness": Double(value).map { .brightness($0) }
+case "keyboard": Double(value).map { .keyboardBrightness($0) }
+case "nightshift": flag(value).map { .nightShift($0) }
+case "dark": flag(value).map { .darkMode($0) }
+case "bluetooth": flag(value).map { .bluetooth($0) }
+case "lowpower": flag(value).map { .lowPowerMode($0) }
+case "wifi-off": Int(value).map { .wifiOffFor(minutes: $0) }
+case "wifi-on": .wifiOn
+case "lock": .lock
+case "display-sleep": .displaySleep
+case "sleep": .sleep
+case "media": MediaCommand(rawValue: value).map { .media($0) }
+default: nil
+}
+
+guard let cmd else { print(usage); exit(2) }
+do {
+    try cmd.apply()
+    print("ok")
+} catch {
+    print("error: \(error)")
+    exit(1)
+}

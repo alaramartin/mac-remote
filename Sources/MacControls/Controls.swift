@@ -1,0 +1,76 @@
+import Foundation
+
+/// Everything the phone shows. Fields are nil when the Mac can't read them right now.
+public struct MacState: Codable, Equatable {
+    public var volume: Double?
+    public var muted: Bool?
+    public var output: String?
+    public var brightness: Double?
+    public var keyboardBrightness: Double?
+    public var nightShift: Bool?
+    public var darkMode: Bool?
+    public var wifi: Bool?
+    public var wifiNetwork: String?
+    public var bluetooth: Bool?
+    public var lowPowerMode: Bool
+    public var keepAwake: Bool
+    public var locked: Bool
+    public var battery: Battery?
+
+    public static func read() -> MacState {
+        MacState(
+            volume: (try? Audio.volume()) ?? nil,
+            muted: (try? Audio.muted()) ?? nil,
+            output: try? Audio.outputName(),
+            brightness: try? Display.brightness(),
+            keyboardBrightness: try? Display.keyboardBrightness(),
+            nightShift: try? Display.nightShift(),
+            darkMode: try? Display.darkMode(),
+            wifi: try? Radios.wifiOn(),
+            wifiNetwork: Radios.wifiNetwork(),
+            bluetooth: try? Radios.bluetoothOn(),
+            lowPowerMode: Power.lowPowerMode(),
+            keepAwake: Power.keepingAwake,
+            locked: Power.screenLocked(),
+            battery: Power.battery())
+    }
+}
+
+/// The fixed list of things the phone may ask for. Nothing else can run.
+public enum Command: Codable, Equatable {
+    case volume(Double)
+    case mute(Bool)
+    case brightness(Double)
+    case keyboardBrightness(Double)
+    case nightShift(Bool)
+    case darkMode(Bool)
+    case wifiOffFor(minutes: Int)
+    case wifiOn
+    case bluetooth(Bool)
+    case lowPowerMode(Bool)
+    case keepAwake(Bool)
+    case lock
+    case displaySleep
+    case sleep
+    case media(MediaCommand)
+
+    public func apply() throws {
+        switch self {
+        case .volume(let v): try Audio.setVolume(v)
+        case .mute(let on): try Audio.setMuted(on)
+        case .brightness(let v): try Display.setBrightness(v)
+        case .keyboardBrightness(let v): try Display.setKeyboardBrightness(v)
+        case .nightShift(let on): try Display.setNightShift(on)
+        case .darkMode(let on): try Display.setDarkMode(on)
+        case .wifiOffFor(let m): try Radios.wifiOff(forMinutes: m)
+        case .wifiOn: try Radios.setWifi(true)
+        case .bluetooth(let on): try Radios.setBluetooth(on)
+        case .lowPowerMode(let on): try Power.setLowPowerMode(on)
+        case .keepAwake(let on): try Power.setKeepAwake(on)
+        case .lock: try Power.lock()
+        case .displaySleep: try Power.displaySleep()
+        case .sleep: try Power.sleep()
+        case .media(let c): try Media.send(c)
+        }
+    }
+}

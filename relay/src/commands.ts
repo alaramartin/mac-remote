@@ -18,16 +18,21 @@ const ACTIONS: Record<string, Kind> = {
   wifiOffFor: "minutes",
   wifiOn: "none",
   lock: "none",
-  displaySleep: "none",
-  screenSaver: "none",
+  displayOff: "bool",
+  screenSaver: "bool",
   sleep: "none",
   media: "media",
 };
 
 // State field that holds each toggle's current value, for "toggle" requests.
-const STATE_KEY: Record<string, string> = { mute: "muted" };
+const STATE_KEY: Record<string, string> = { mute: "muted", displayOff: "displayAsleep", screenSaver: "screenSaverRunning" };
 
 const MEDIA = ["play", "pause", "toggle", "next", "previous"];
+
+/** Waking the screen brings the desktop back, so it needs a fresh passkey check on the phone. */
+export function needsPasskey(c: Command): boolean {
+  return (c.action === "displayOff" || c.action === "screenSaver") && c.value === false;
+}
 
 /**
  * Checks a request and turns "toggle" and relative steps (delta) into plain values using the last known state.

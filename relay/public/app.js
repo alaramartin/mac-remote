@@ -102,6 +102,14 @@ async function createPasskey(setupCode) {
   await api("/api/register/verify", { method: "POST", body: JSON.stringify({ setupCode, response: credentialJSON(cred) }) });
 }
 
+/** A fresh passkey check for one sensitive command, even when already signed in. */
+async function confirmWithPasskey() {
+  const options = await api("/api/confirm/options", { method: "POST", body: "{}" });
+  const cred = await navigator.credentials.get({ publicKey: requestOptions(options) });
+  const { confirm } = await api("/api/confirm/verify", { method: "POST", body: JSON.stringify({ response: credentialJSON(cred) }) });
+  return confirm;
+}
+
 async function signIn() {
   const options = await api("/api/login/options", { method: "POST", body: "{}" });
   const cred = await navigator.credentials.get({ publicKey: requestOptions(options) });
@@ -176,10 +184,10 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && !socket && state !== undefined) connect();
 });
 
-function send(action, value) {
+function send(action, value, confirm) {
   if (!socket || socket.readyState !== WebSocket.OPEN) return setFault("Not connected yet.");
   const command = value === undefined ? { action } : { action, value };
-  socket.send(JSON.stringify({ type: "command", id: String(nextId++), command }));
+  socket.send(JSON.stringify({ type: "command", id: String(nextId++), command, ...(confirm ? { confirm } : {}) }));
 }
 
 function setFault(text) {
@@ -262,8 +270,8 @@ function render() {
     <section class="keys" aria-label="Keys">
       <div class="row">
         ${key("lock", "lock", ICON.lock)}
-        ${key("screenSaver", "screen saver", ICON.saver)}
-        ${key("displaySleep", "screen off", ICON.screenOff)}
+        ${key("screenSaver", "screen saver", ICON.saver, s.screenSaverRunning)}
+        ${key("displayOff", "screen off", ICON.screenOff, s.displayAsleep)}
         ${key("sleep", "sleep", ICON.moon)}
       </div>
       ${sleepChoice}
@@ -301,6 +309,7 @@ function render() {
 // MARK: Input
 
 const TOGGLES = ["bluetooth", "nightShift", "darkMode", "lowPowerMode", "keepAwake"];
+const SCREEN = { screenSaver: "screenSaverRunning", displayOff: "displayAsleep" };
 
 function wire() {
   for (const id of ["brightness", "volume", "keyboardBrightness"]) wireStrip(document.getElementById(id));
@@ -309,7 +318,15 @@ function wire() {
     el.onclick = () => {
       const id = el.id;
       const s = state || {};
-      if (TOGGLES.includes(id)) {
+      if (id in SCREEN) {
+        // Turning these off brings the desktop back, so that direction asks for the passkey again.
+        const field = SCREEN[id];
+        const on = !s[field];
+        if (on) { s[field] = true; send(id, true); render(); return; }
+        confirmWithPasskey().then(
+          (confirm) => { s[field] = false; send(id, false, confirm); render(); },
+          (e) => setFault(e.name === "NotAllowedError" ? "Cancelled." : e.message));
+      } else if (TOGGLES.includes(id)) {
         s[id] = !s[id];
         send(id, s[id]);
         render();
@@ -426,7 +443,7 @@ async function loadTokens() {
       <p class="secret">${location.origin}/api/command</p>
       <p class="fine">Method POST, header <code>Authorization</code> = <code>Bearer</code> and this token:</p>
       <p class="secret">${escapeHTML(t.token)}</p>
-      <p class="fine">Request body JSON, for example <code>{"action":"lock"}</code>, <code>{"action":"darkMode","value":"toggle"}</code> or <code>{"action":"volume","delta":0.1}</code>.</p>`;
+      <p class="fine">Request body JSON, for example <code>{"action":"lock"}</code>, <code>{"action":"darkMode","value":"toggle"}</code>, <code>{"action":"displayOff","value":true}</code> or <code>{"action":"volume","delta":0.1}</code>.</p>`;
   };
 }
 

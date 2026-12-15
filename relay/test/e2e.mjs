@@ -81,20 +81,30 @@ check("passkey registered", r.status === 200, r.json.error);
 cookie = "";
 r = await call("/api/register/options", { method: "POST", body: { setupCode: SETUP } });
 check("second passkey needs sign-in", r.status === 403);
-r = await call("/api/login/options", { method: "POST", body: {} });
-const count = Buffer.alloc(4); count.writeUInt32BE(++signCount);
-const authData = Buffer.concat([sha(rpID), Buffer.from([0x05]), count]);
-const client = Buffer.from(JSON.stringify({ type: "webauthn.get", challenge: r.json.challenge, origin, crossOrigin: false }));
-const signature = crypto.sign("sha256", Buffer.concat([authData, sha(client)]), privateKey);
-r = await call("/api/login/verify", {
-  method: "POST",
-  body: {
-    response: {
-      id: b64u(credId), rawId: b64u(credId), type: "public-key", clientExtensionResults: {},
-      response: { clientDataJSON: b64u(client), authenticatorData: b64u(authData), signature: b64u(signature) },
+// Signs a passkey assertion for /api/login/* or /api/confirm/*.
+async function usePasskey(kind) {
+  const o = await call(`/api/${kind}/options`, { method: "POST", body: {} });
+  if (o.status !== 200) return o;
+  const count = Buffer.alloc(4); count.writeUInt32BE(++signCount);
+  const authData = Buffer.concat([sha(rpID), Buffer.from([0x05]), count]);
+  const client = Buffer.from(JSON.stringify({ type: "webauthn.get", challenge: o.json.challenge, origin, crossOrigin: false }));
+  const signature = crypto.sign("sha256", Buffer.concat([authData, sha(client)]), privateKey);
+  return call(`/api/${kind}/verify`, {
+    method: "POST",
+    body: {
+      response: {
+        id: b64u(credId), rawId: b64u(credId), type: "public-key", clientExtensionResults: {},
+        response: { clientDataJSON: b64u(client), authenticatorData: b64u(authData), signature: b64u(signature) },
+      },
     },
-  },
-});
+  });
+}
+
+const signedOutCookie = cookie;
+r = await usePasskey("confirm");
+check("passkey confirmation needs a session", r.status === 401);
+cookie = signedOutCookie;
+r = await usePasskey("login");
 check("signed in with passkey", r.status === 200, r.json.error);
 r = await call("/api/session");
 check("session after sign-in", r.json.loggedIn === true);
@@ -115,6 +125,14 @@ r = await call("/api/tokens", { headers: auth });
 check("token can't manage tokens", r.status === 403);
 r = await call("/api/command", { method: "POST", body: { action: "rm -rf" }, headers: auth });
 check("unknown action refused", r.status === 400, `${r.status} ${JSON.stringify(r.json)}`);
+
+r = await call("/api/command", { method: "POST", body: { action: "displayOff", value: false }, headers: auth });
+check("waking the screen without a passkey refused", r.status === 502 && /passkey/.test(r.json.error), JSON.stringify(r.json));
+cookie = saved;
+r = await usePasskey("confirm");
+cookie = "";
+check("passkey confirmation", r.status === 200 && r.json.confirm, r.json.error);
+const confirmCode = r.json.confirm;
 
 const online = (await call("/api/state", { headers: auth })).json.online;
 console.log(`Mac online: ${online}`);
@@ -142,5 +160,12 @@ if (online) {
   await new Promise((res) => setTimeout(res, 1500));
   check("phone command result", msgs.some((m) => m.type === "result" && m.id === "1" && m.ok));
   check("phone gets live state push", msgs.some((m) => m.type === "state" && Math.abs(m.state.brightness - before) < 0.01));
+  // The screen is already on, so waking it again changes nothing on the Mac.
+  ws.send(JSON.stringify({ type: "command", id: "2", command: { action: "displayOff", value: false }, confirm: confirmCode }));
+  await new Promise((res) => setTimeout(res, 1500));
+  check("wake with passkey confirmation", msgs.some((m) => m.type === "result" && m.id === "2" && m.ok), JSON.stringify(msgs.find((m) => m.id === "2")));
+  ws.send(JSON.stringify({ type: "command", id: "3", command: { action: "displayOff", value: false }, confirm: confirmCode }));
+  await new Promise((res) => setTimeout(res, 800));
+  check("confirmation works only once", msgs.some((m) => m.type === "result" && m.id === "3" && !m.ok));
   ws.close();
 }

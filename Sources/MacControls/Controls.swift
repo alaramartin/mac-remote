@@ -15,6 +15,8 @@ public struct MacState: Codable, Equatable {
     public var lowPowerMode: Bool
     public var keepAwake: Bool
     public var locked: Bool
+    public var displayAsleep: Bool
+    public var screenSaverRunning: Bool
     public var battery: Battery?
 
     public static func read() -> MacState {
@@ -32,6 +34,8 @@ public struct MacState: Codable, Equatable {
             lowPowerMode: Power.lowPowerMode(),
             keepAwake: Power.keepingAwake,
             locked: Power.screenLocked(),
+            displayAsleep: Power.displayAsleep(),
+            screenSaverRunning: Power.screenSaverRunning(),
             battery: Power.battery())
     }
 }
@@ -50,8 +54,8 @@ public enum Command: Codable, Equatable {
     case lowPowerMode(Bool)
     case keepAwake(Bool)
     case lock
-    case displaySleep
-    case screenSaver
+    case displayOff(Bool)
+    case screenSaver(Bool)
     case sleep
     case media(MediaCommand)
 
@@ -69,8 +73,8 @@ public enum Command: Codable, Equatable {
         case .lowPowerMode(let on): try Power.setLowPowerMode(on)
         case .keepAwake(let on): try Power.setKeepAwake(on)
         case .lock: try Power.lock()
-        case .displaySleep: try Power.displaySleep()
-        case .screenSaver: try Power.screenSaver()
+        case .displayOff(let off): try Power.setDisplayOff(off)
+        case .screenSaver(let on): try Power.setScreenSaver(on)
         case .sleep: try Power.sleep()
         case .media(let c): try Media.send(c)
         }

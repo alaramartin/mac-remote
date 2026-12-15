@@ -57,11 +57,37 @@ public enum Power {
         guard err == 0 else { throw ControlError("lock failed (\(err))") }
     }
 
-    public static func displaySleep() throws { try run("/usr/bin/pmset", ["displaysleepnow"]) }
-    public static func screenSaver() throws {
-        try run("/usr/bin/open", ["-a", "/System/Library/CoreServices/ScreenSaverEngine.app"])
-    }
     public static func sleep() throws { try run("/usr/bin/pmset", ["sleepnow"]) }
+
+    // MARK: Screen off and screen saver (both leave the Mac awake and online)
+
+    /// True while the screen is blanked by `displaysleepnow`. The Mac stays running.
+    public static func displayAsleep() -> Bool { CGDisplayIsAsleep(CGMainDisplayID()) != 0 }
+
+    public static func setDisplayOff(_ off: Bool) throws {
+        if off { try run("/usr/bin/pmset", ["displaysleepnow"]) } else { wakeDisplay() }
+    }
+
+    /// True while the screen saver is on screen. The launcher process runs only then.
+    public static func screenSaverRunning() -> Bool {
+        (try? run("/usr/bin/pgrep", ["-x", "ScreenSaverEngine"]).status) == 0
+    }
+
+    public static func setScreenSaver(_ on: Bool) throws {
+        if on {
+            try run("/usr/bin/open", ["-a", "/System/Library/CoreServices/ScreenSaverEngine.app"])
+        } else {
+            try run("/usr/bin/killall", ["ScreenSaverEngine"])
+            wakeDisplay()
+        }
+    }
+
+    /// Turns the backlight back on and brings the desktop back, the same as touching the trackpad.
+    /// It can't get past the login window once the Mac has locked.
+    static func wakeDisplay() {
+        var id: IOPMAssertionID = 0
+        IOPMAssertionDeclareUserActivity("Mac Remote: wake" as CFString, kIOPMUserActiveLocal, &id)
+    }
 
     // MARK: Keep awake (lid open)
 

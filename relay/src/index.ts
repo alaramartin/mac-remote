@@ -7,7 +7,7 @@ import {
   type AuthenticatorTransportFuture,
 } from "@simplewebauthn/server";
 import { isoBase64URL } from "@simplewebauthn/server/helpers";
-import { resolveCommand, type State } from "./commands";
+import { needsPasskey, resolveCommand, type State } from "./commands";
 
 export interface Env {
   MAC: DurableObjectNamespace<MacRoom>;
@@ -30,6 +30,7 @@ const SESSION_COOKIE = "__Host-mr_session";
 const SESSION_DAYS = 30;
 const COMMAND_TIMEOUT_MS = 6000;
 const MAC_STALE_MS = 60_000; // the Mac pings every 20 s
+const CONFIRM_MS = 60_000; // a passkey confirmation is good for one command within this time
 
 const json = (body: unknown, status = 200, headers: HeadersInit = {}) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
@@ -89,7 +90,7 @@ export class MacRoom extends DurableObject<Env> {
         case "POST /api/register/verify":
           return await this.registerVerify(request);
         case "POST /api/login/options":
-          return await this.loginOptions(request);
+          return await this.assertionOptions(request, "login");
         case "POST /api/login/verify":
           return await this.loginVerify(request);
         case "POST /api/logout":
@@ -116,6 +117,10 @@ export class MacRoom extends DurableObject<Env> {
           return json((await this.tokens()).map(({ hash, ...t }) => t));
         case "POST /api/tokens":
           return await this.createToken(request);
+        case "POST /api/confirm/options":
+          return await this.assertionOptions(request, "confirm");
+        case "POST /api/confirm/verify":
+          return await this.confirmVerify(request);
       }
       if (request.method === "DELETE" && url.pathname.startsWith("/api/tokens/")) {
         const id = url.pathname.slice("/api/tokens/".length);
@@ -179,20 +184,44 @@ export class MacRoom extends DurableObject<Env> {
     return this.startSession();
   }
 
-  async loginOptions(request: Request): Promise<Response> {
+  /** Options for a passkey check: "login" starts a session, "confirm" approves one sensitive command. */
+  async assertionOptions(request: Request, kind: "login" | "confirm"): Promise<Response> {
     const creds = await this.credentials();
     const options = await generateAuthenticationOptions({
       rpID: this.rp(request).rpID,
       allowCredentials: creds.map((c) => ({ id: c.id, transports: c.transports })),
       userVerification: "required",
     });
-    await this.ctx.storage.put("challenge:login", { challenge: options.challenge, expires: Date.now() + 5 * 60_000 });
+    await this.ctx.storage.put(`challenge:${kind}`, { challenge: options.challenge, expires: Date.now() + 5 * 60_000 });
     return json(options);
   }
 
   async loginVerify(request: Request): Promise<Response> {
+    const failure = await this.verifyAssertion(request, "login");
+    return failure ?? this.startSession();
+  }
+
+  /** A fresh passkey check, even when already signed in. Returns a one-time code for the next command. */
+  async confirmVerify(request: Request): Promise<Response> {
+    const failure = await this.verifyAssertion(request, "confirm");
+    if (failure) return failure;
+    const code = randomToken();
+    await this.ctx.storage.put(`confirm:${await sha256(code)}`, { expires: Date.now() + CONFIRM_MS });
+    return json({ confirm: code });
+  }
+
+  async takeConfirmation(code: unknown): Promise<boolean> {
+    if (typeof code !== "string" || !code) return false;
+    const key = `confirm:${await sha256(code)}`;
+    const c = await this.ctx.storage.get<{ expires: number }>(key);
+    await this.ctx.storage.delete(key);
+    return !!c && c.expires >= Date.now();
+  }
+
+  /** Checks a passkey assertion. Returns an error response, or null when it's good. */
+  async verifyAssertion(request: Request, kind: "login" | "confirm"): Promise<Response | null> {
     const { response } = (await request.json()) as { response: any };
-    const challenge = await this.takeChallenge("login");
+    const challenge = await this.takeChallenge(kind);
     const creds = await this.credentials();
     const cred = creds.find((c) => c.id === response?.id);
     if (!cred) return json({ error: "unknown passkey" }, 403);
@@ -208,7 +237,7 @@ export class MacRoom extends DurableObject<Env> {
     if (!result.verified) return json({ error: "passkey not verified" }, 403);
     cred.counter = result.authenticationInfo.newCounter;
     await this.ctx.storage.put("credentials", creds);
-    return this.startSession();
+    return null;
   }
 
   async takeChallenge(kind: string): Promise<string> {
@@ -324,9 +353,11 @@ export class MacRoom extends DurableObject<Env> {
   }
 
   /** Sends a checked command to the Mac and waits for its answer. */
-  async sendToMac(input: unknown): Promise<{ ok: boolean; error?: string }> {
+  async sendToMac(input: unknown, confirmation?: unknown): Promise<{ ok: boolean; error?: string }> {
     const saved = await this.ctx.storage.get<{ state: State }>("state");
     const command = resolveCommand(input, saved?.state ?? null);
+    if (needsPasskey(command) && !(await this.takeConfirmation(confirmation)))
+      return { ok: false, error: "waking the screen needs your passkey" };
     const mac = this.macSocket();
     if (!mac || !this.macOnline()) return { ok: false, error: "Mac is offline" };
     const id = randomToken(9);
@@ -342,7 +373,8 @@ export class MacRoom extends DurableObject<Env> {
   }
 
   async commandOverHttp(request: Request): Promise<Response> {
-    const result = await this.sendToMac(await request.json());
+    const body = (await request.json()) as { confirm?: unknown };
+    const result = await this.sendToMac(body, body?.confirm);
     return json(result, result.ok ? 200 : 502);
   }
 
@@ -374,7 +406,7 @@ export class MacRoom extends DurableObject<Env> {
     if (tags.includes("phone") && msg.type === "command") {
       let result: { ok: boolean; error?: string };
       try {
-        result = await this.sendToMac(msg.command);
+        result = await this.sendToMac(msg.command, msg.confirm);
       } catch (e) {
         result = { ok: false, error: e instanceof Error ? e.message : String(e) };
       }

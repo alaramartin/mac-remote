@@ -33,7 +33,7 @@ On the page, open "Control Center shortcuts" and make a token. For each button, 
 - Method: POST
 - Header: `Authorization` = `Bearer <token>`
 - Request body (JSON), one of:
-  - `{"action":"lock"}`, `{"action":"screenSaver"}`, `{"action":"displaySleep"}`, `{"action":"sleep"}`
+  - `{"action":"lock"}`, `{"action":"sleep"}`, and `{"action":"screenSaver","value":true}` or `{"action":"displayOff","value":true}`. Turning those two back off wakes the screen, which needs a fresh passkey check, so only the phone page can do it
   - `{"action":"darkMode","value":"toggle"}` (also `nightShift`, `bluetooth`, `lowPowerMode`, `keepAwake`, `mute`; or `true`/`false`)
   - `{"action":"volume","delta":0.1}`, `{"action":"brightness","value":0.5}` (also `keyboardBrightness`)
   - `{"action":"media","value":"toggle"}` (`play`, `pause`, `next`, `previous`)

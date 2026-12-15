@@ -22,7 +22,8 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 
-type Credential = { id: string; publicKey: string; counter: number; transports?: AuthenticatorTransportFuture[] };
+// A passkey works only on the site it was made for (rpID is that site's hostname).
+type Credential = { id: string; rpID: string; publicKey: string; counter: number; transports?: AuthenticatorTransportFuture[] };
 type ShortcutToken = { id: string; name: string; hash: string; created: number };
 type Pending = { resolve: (r: { ok: boolean; error?: string }) => void; timer: ReturnType<typeof setTimeout> };
 
@@ -84,7 +85,7 @@ export class MacRoom extends DurableObject<Env> {
 
       switch (route) {
         case "GET /api/session":
-          return json({ loggedIn: await this.hasSession(request), hasPasskey: (await this.credentials()).length > 0 });
+          return json({ loggedIn: await this.hasSession(request), hasPasskey: (await this.credentials(request)).length > 0 });
         case "POST /api/register/options":
           return await this.registerOptions(request);
         case "POST /api/register/verify":
@@ -135,8 +136,14 @@ export class MacRoom extends DurableObject<Env> {
 
   // MARK: Passkeys
 
-  async credentials(): Promise<Credential[]> {
+  async allCredentials(): Promise<Credential[]> {
     return (await this.ctx.storage.get<Credential[]>("credentials")) ?? [];
+  }
+
+  /** Passkeys made for the site this request came to. */
+  async credentials(request: Request): Promise<Credential[]> {
+    const { rpID } = this.rp(request);
+    return (await this.allCredentials()).filter((c) => c.rpID === rpID);
   }
 
   rp(request: Request) {
@@ -148,7 +155,7 @@ export class MacRoom extends DurableObject<Env> {
     const { setupCode } = (await request.json()) as { setupCode?: string };
     // A new passkey needs the setup code, and once one exists, also a signed-in session.
     if (!setupCode || !(await sameSecret(setupCode, this.env.SETUP_CODE))) return json({ error: "wrong setup code" }, 403);
-    const creds = await this.credentials();
+    const creds = await this.credentials(request);
     if (creds.length > 0 && !(await this.hasSession(request))) return json({ error: "sign in first" }, 403);
 
     const options = await generateRegistrationOptions({
@@ -178,15 +185,16 @@ export class MacRoom extends DurableObject<Env> {
     });
     if (!result.verified || !result.registrationInfo) return json({ error: "passkey not verified" }, 400);
     const c = result.registrationInfo.credential;
-    const creds = await this.credentials();
-    creds.push({ id: c.id, publicKey: isoBase64URL.fromBuffer(c.publicKey), counter: c.counter, transports: c.transports });
-    await this.ctx.storage.put("credentials", creds);
+    // A saved passkey with no site can't sign in anywhere, so it's dropped here.
+    const all = (await this.allCredentials()).filter((k) => k.rpID);
+    all.push({ id: c.id, rpID, publicKey: isoBase64URL.fromBuffer(c.publicKey), counter: c.counter, transports: c.transports });
+    await this.ctx.storage.put("credentials", all);
     return this.startSession();
   }
 
   /** Options for a passkey check: "login" starts a session, "confirm" approves one sensitive command. */
   async assertionOptions(request: Request, kind: "login" | "confirm"): Promise<Response> {
-    const creds = await this.credentials();
+    const creds = await this.credentials(request);
     const options = await generateAuthenticationOptions({
       rpID: this.rp(request).rpID,
       allowCredentials: creds.map((c) => ({ id: c.id, transports: c.transports })),
@@ -222,10 +230,10 @@ export class MacRoom extends DurableObject<Env> {
   async verifyAssertion(request: Request, kind: "login" | "confirm"): Promise<Response | null> {
     const { response } = (await request.json()) as { response: any };
     const challenge = await this.takeChallenge(kind);
-    const creds = await this.credentials();
-    const cred = creds.find((c) => c.id === response?.id);
-    if (!cred) return json({ error: "unknown passkey" }, 403);
     const { rpID, origin } = this.rp(request);
+    const creds = await this.allCredentials();
+    const cred = creds.find((c) => c.id === response?.id && c.rpID === rpID);
+    if (!cred) return json({ error: "unknown passkey" }, 403);
     const result = await verifyAuthenticationResponse({
       response,
       expectedChallenge: challenge,

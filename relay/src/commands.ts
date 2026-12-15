@@ -1,0 +1,72 @@
+// The fixed list of commands the Mac accepts. Anything else is rejected here and again on the Mac.
+
+export type State = Record<string, unknown>;
+export type Command = { action: string; value?: number | boolean | string };
+
+type Kind = "fraction" | "bool" | "minutes" | "none" | "media";
+
+const ACTIONS: Record<string, Kind> = {
+  volume: "fraction",
+  brightness: "fraction",
+  keyboardBrightness: "fraction",
+  mute: "bool",
+  nightShift: "bool",
+  darkMode: "bool",
+  bluetooth: "bool",
+  lowPowerMode: "bool",
+  keepAwake: "bool",
+  wifiOffFor: "minutes",
+  wifiOn: "none",
+  lock: "none",
+  displaySleep: "none",
+  sleep: "none",
+  media: "media",
+};
+
+// State field that holds each toggle's current value, for "toggle" requests.
+const STATE_KEY: Record<string, string> = { mute: "muted" };
+
+const MEDIA = ["play", "pause", "toggle", "next", "previous"];
+
+/**
+ * Checks a request and turns "toggle" and relative steps (delta) into plain values using the last known state.
+ * Shortcuts send these so a single Control Center button can flip a setting or nudge the volume.
+ */
+export function resolveCommand(input: unknown, state: State | null): Command {
+  if (typeof input !== "object" || input === null) throw new Error("command must be an object");
+  const { action, value, delta } = input as { action?: unknown; value?: unknown; delta?: unknown };
+  if (typeof action !== "string" || !(action in ACTIONS)) throw new Error(`unknown action ${String(action)}`);
+  const kind = ACTIONS[action];
+  const current = state?.[STATE_KEY[action] ?? action];
+
+  switch (kind) {
+    case "fraction": {
+      let v = value;
+      if (typeof delta === "number") {
+        if (typeof current !== "number") throw new Error(`current ${action} unknown`);
+        v = current + delta;
+      }
+      if (typeof v !== "number" || !Number.isFinite(v)) throw new Error(`${action} needs a number from 0 to 1`);
+      return { action, value: Math.min(1, Math.max(0, v)) };
+    }
+    case "bool": {
+      if (value === "toggle") {
+        if (typeof current !== "boolean") throw new Error(`current ${action} unknown`);
+        return { action, value: !current };
+      }
+      if (typeof value !== "boolean") throw new Error(`${action} needs true, false or "toggle"`);
+      return { action, value };
+    }
+    case "minutes": {
+      if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 240)
+        throw new Error(`${action} needs whole minutes from 1 to 240`);
+      return { action, value };
+    }
+    case "media": {
+      if (typeof value !== "string" || !MEDIA.includes(value)) throw new Error(`media needs one of ${MEDIA.join(", ")}`);
+      return { action, value };
+    }
+    case "none":
+      return { action };
+  }
+}

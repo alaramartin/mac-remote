@@ -7,5 +7,6 @@ let package = Package(
     targets: [
         .target(name: "MacControls", path: "Sources/MacControls"),
         .executableTarget(name: "mr", dependencies: ["MacControls"], path: "Sources/mr"),
+        .executableTarget(name: "MacRemote", dependencies: ["MacControls"], path: "Sources/MacRemote"),
     ]
 )

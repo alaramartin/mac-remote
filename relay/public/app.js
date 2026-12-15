@@ -1,0 +1,431 @@
+// Mac Remote phone page: passkey sign-in, then live controls over a WebSocket.
+
+const app = document.getElementById("app");
+
+const svg = (body) =>
+  `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+
+const ICON = {
+  sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+  speaker: svg('<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>'),
+  muted: svg('<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/>'),
+  keyboard: svg('<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>'),
+  lock: svg('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
+  screenOff: svg('<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M4 3l16 16"/>'),
+  moon: svg('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'),
+  prev: svg('<path d="M11 6l-6 6 6 6zM19 6l-6 6 6 6z" fill="currentColor"/>'),
+  playPause: svg('<path d="M4 6l8 6-8 6z" fill="currentColor"/><path d="M15 6v12M20 6v12"/>'),
+  next: svg('<path d="M5 6l6 6-6 6zM13 6l6 6-6 6z" fill="currentColor"/>'),
+  wifi: svg('<path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.5 16a5 5 0 0 1 7 0"/><path d="M12 19.5h.01"/>'),
+  bluetooth: svg('<path d="M7 7l10 10-5 5V2l5 5L7 17"/>'),
+  nightShift: svg('<path d="M3 17h18M6 17a6 6 0 0 1 12 0M12 5v2M5.6 9.6l1.4 1.4M18.4 9.6 17 11M7 21h10"/>'),
+  dark: svg('<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>'),
+  lowPower: svg('<rect x="2.5" y="7" width="17" height="10" rx="2"/><path d="M22 10.5v3M5.5 10v4"/>'),
+  awake: svg('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+};
+
+let state = null;       // last state the Mac reported
+let online = false;
+let lastSeen = null;
+let socket = null;
+let fault = "";
+let armed = null;       // "sleep" or "wifi" while waiting for a second tap or a choice
+let dragging = null;    // slider being dragged, so incoming state doesn't fight the finger
+let retry = 0;
+let nextId = 1;
+
+// MARK: API
+
+async function api(path, options = {}) {
+  const res = await fetch(path, {
+    ...options,
+    headers: { "content-type": "application/json", ...(options.headers || {}) },
+    credentials: "same-origin",
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(body.error || `HTTP ${res.status}`), { status: res.status });
+  return body;
+}
+
+// MARK: Passkeys (WebAuthn JSON <-> browser objects)
+
+const b64urlToBuf = (s) => {
+  const pad = "=".repeat((4 - (s.length % 4)) % 4);
+  const bin = atob((s + pad).replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(bin, (c) => c.charCodeAt(0)).buffer;
+};
+const bufToB64url = (buf) =>
+  btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+function creationOptions(o) {
+  return {
+    ...o,
+    challenge: b64urlToBuf(o.challenge),
+    user: { ...o.user, id: b64urlToBuf(o.user.id) },
+    excludeCredentials: (o.excludeCredentials || []).map((c) => ({ ...c, id: b64urlToBuf(c.id) })),
+  };
+}
+
+function requestOptions(o) {
+  return {
+    ...o,
+    challenge: b64urlToBuf(o.challenge),
+    allowCredentials: (o.allowCredentials || []).map((c) => ({ ...c, id: b64urlToBuf(c.id) })),
+  };
+}
+
+function credentialJSON(cred) {
+  const r = cred.response;
+  const response = { clientDataJSON: bufToB64url(r.clientDataJSON) };
+  if (r.attestationObject) {
+    response.attestationObject = bufToB64url(r.attestationObject);
+    response.transports = r.getTransports ? r.getTransports() : [];
+  } else {
+    response.authenticatorData = bufToB64url(r.authenticatorData);
+    response.signature = bufToB64url(r.signature);
+    if (r.userHandle) response.userHandle = bufToB64url(r.userHandle);
+  }
+  return {
+    id: cred.id,
+    rawId: bufToB64url(cred.rawId),
+    type: cred.type,
+    response,
+    clientExtensionResults: cred.getClientExtensionResults(),
+    authenticatorAttachment: cred.authenticatorAttachment,
+  };
+}
+
+async function createPasskey(setupCode) {
+  const options = await api("/api/register/options", { method: "POST", body: JSON.stringify({ setupCode }) });
+  const cred = await navigator.credentials.create({ publicKey: creationOptions(options) });
+  await api("/api/register/verify", { method: "POST", body: JSON.stringify({ setupCode, response: credentialJSON(cred) }) });
+}
+
+async function signIn() {
+  const options = await api("/api/login/options", { method: "POST", body: "{}" });
+  const cred = await navigator.credentials.get({ publicKey: requestOptions(options) });
+  await api("/api/login/verify", { method: "POST", body: JSON.stringify({ response: credentialJSON(cred) }) });
+}
+
+// MARK: Screens
+
+function showSignIn(hasPasskey) {
+  app.innerHTML = hasPasskey
+    ? `<header><h1>Mac Remote</h1></header>
+       <button class="primary" id="signin">Sign in with passkey</button>
+       <p class="fault" id="fault"></p>`
+    : `<header><h1>Mac Remote</h1></header>
+       <form id="setup">
+         <label for="code">Setup code</label>
+         <input id="code" name="code" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" required>
+         <button class="primary" type="submit">Create passkey</button>
+       </form>
+       <p class="fault" id="fault"></p>`;
+
+  const fail = (e) => (document.getElementById("fault").textContent = e.name === "NotAllowedError" ? "Cancelled." : e.message);
+  if (hasPasskey) {
+    document.getElementById("signin").onclick = () => signIn().then(start, fail);
+  } else {
+    document.getElementById("setup").onsubmit = (ev) => {
+      ev.preventDefault();
+      createPasskey(document.getElementById("code").value.trim()).then(start, fail);
+    };
+  }
+}
+
+async function start() {
+  try {
+    const s = await api("/api/session");
+    if (!s.loggedIn) return showSignIn(s.hasPasskey);
+    render();
+    connect();
+  } catch (e) {
+    app.innerHTML = `<p class="fault">Can't reach the server: ${escapeHTML(e.message)}</p>
+      <button class="primary" onclick="location.reload()">Try again</button>`;
+  }
+}
+
+// MARK: Live connection
+
+function connect() {
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  socket = new WebSocket(`${proto}://${location.host}/api/phone`);
+  socket.onopen = () => (retry = 0);
+  socket.onmessage = (ev) => {
+    const msg = JSON.parse(ev.data);
+    if (msg.type === "state") {
+      online = msg.online;
+      lastSeen = msg.at;
+      if (msg.state) state = msg.state;
+      if (!dragging) render();
+    } else if (msg.type === "result" && !msg.ok) {
+      setFault(msg.error);
+    }
+  };
+  socket.onclose = async () => {
+    socket = null;
+    // A closed socket might mean the session ended; check before retrying.
+    const s = await api("/api/session").catch(() => null);
+    if (s && !s.loggedIn) return showSignIn(s.hasPasskey);
+    setTimeout(connect, Math.min(1000 * 2 ** retry++, 15000));
+  };
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && !socket && state !== undefined) connect();
+});
+
+function send(action, value) {
+  if (!socket || socket.readyState !== WebSocket.OPEN) return setFault("Not connected yet.");
+  const command = value === undefined ? { action } : { action, value };
+  socket.send(JSON.stringify({ type: "command", id: String(nextId++), command }));
+}
+
+function setFault(text) {
+  fault = text || "";
+  const el = document.getElementById("fault");
+  if (el) el.textContent = fault;
+  clearTimeout(setFault.timer);
+  if (fault) setFault.timer = setTimeout(() => setFault(""), 5000);
+}
+
+// MARK: Rendering
+
+const escapeHTML = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const pct = (v) => `${Math.round(v * 100)}%`;
+
+function timeAgo(ms) {
+  if (!ms) return "";
+  const d = new Date(ms);
+  const sameDay = d.toDateString() === new Date().toDateString();
+  return sameDay
+    ? d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+    : d.toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
+}
+
+function batteryText(b) {
+  if (!b) return "";
+  if (b.charging) return `${b.percent}%, charging`;
+  if (b.pluggedIn) return `${b.percent}%, plugged in`;
+  if (b.minutesLeft) return `${b.percent}%, ${Math.floor(b.minutesLeft / 60)}h ${b.minutesLeft % 60}m left`;
+  return `${b.percent}%`;
+}
+
+function strip(id, name, icon, value) {
+  const known = typeof value === "number";
+  const v = known ? value : 0;
+  const label = `<span class="label">${icon}<span>${name}</span><span class="value">${known ? pct(v) : "–"}</span></span>`;
+  return `<div class="strip" id="${id}" role="slider" tabindex="0" aria-label="${name}"
+      aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(v * 100)}"
+      aria-disabled="${!online || !known}">
+    ${label}<div class="fill" style="width:${v * 100}%">${label}</div>
+  </div>`;
+}
+
+function key(id, label, icon, pressed) {
+  const p = pressed === undefined ? "" : ` aria-pressed="${pressed === true}"`;
+  return `<button class="key${armed === id ? " armed" : ""}" id="${id}"${p}${online ? "" : " disabled"}>${icon}<span>${label}</span></button>`;
+}
+
+function render() {
+  const s = state || {};
+  const status = online
+    ? `<span class="online">online</span>`
+    : `<span>offline${lastSeen ? `, last seen ${timeAgo(lastSeen)}` : ""}</span>`;
+
+  const wifiChoice = armed === "wifi"
+    ? `<div class="choice">Turn Wi-Fi off for
+        <button data-wifi="5">5 min</button><button data-wifi="15">15 min</button><button data-wifi="60">1 hour</button>
+        <button class="plain" data-cancel>cancel</button></div>`
+    : "";
+  const sleepChoice = armed === "sleep"
+    ? `<div class="choice">It can't be woken from here.
+        <button data-sleep>Sleep</button><button class="plain" data-cancel>cancel</button></div>`
+    : "";
+
+  app.innerHTML = `
+    <header>
+      <h1>MacBook Pro</h1>
+      <p class="status">${status}<span>${batteryText(s.battery)}</span>${s.output && online ? `<span>${escapeHTML(s.output)}</span>` : ""}</p>
+    </header>
+
+    <section class="strips" aria-label="Sliders">
+      ${strip("brightness", "brightness", ICON.sun, s.brightness)}
+      <div class="strip-row">
+        ${strip("volume", "volume", s.muted ? ICON.muted : ICON.speaker, s.volume)}
+        ${key("mute", "mute", ICON.muted, s.muted).replace('class="key', 'class="key mute')}
+      </div>
+      ${strip("keyboardBrightness", "keyboard", ICON.keyboard, s.keyboardBrightness)}
+    </section>
+
+    <section class="keys" aria-label="Keys">
+      <div class="row">
+        ${key("lock", "lock", ICON.lock)}
+        ${key("displaySleep", "screen off", ICON.screenOff)}
+        ${key("sleep", "sleep", ICON.moon)}
+      </div>
+      ${sleepChoice}
+      <div class="row">
+        ${key("previous", "back", ICON.prev)}
+        ${key("toggle", "play / pause", ICON.playPause)}
+        ${key("next", "next", ICON.next)}
+      </div>
+      <div class="row">
+        ${key("wifi", "wi-fi", ICON.wifi, s.wifi)}
+        ${key("bluetooth", "bluetooth", ICON.bluetooth, s.bluetooth)}
+        ${key("nightShift", "night shift", ICON.nightShift, s.nightShift)}
+        ${key("darkMode", "dark", ICON.dark, s.darkMode)}
+      </div>
+      ${wifiChoice}
+      <div class="row">
+        ${key("lowPowerMode", "low power", ICON.lowPower, s.lowPowerMode)}
+        ${key("keepAwake", "keep awake", ICON.awake, s.keepAwake)}
+      </div>
+    </section>
+
+    <p class="fault" id="fault" role="status">${escapeHTML(fault)}</p>
+
+    <footer>
+      <details id="shortcuts">
+        <summary>Control Center shortcuts</summary>
+        <div id="tokens"></div>
+      </details>
+      <button class="link" id="signout">Sign out</button>
+    </footer>`;
+
+  wire();
+}
+
+// MARK: Input
+
+const TOGGLES = ["bluetooth", "nightShift", "darkMode", "lowPowerMode", "keepAwake"];
+
+function wire() {
+  for (const id of ["brightness", "volume", "keyboardBrightness"]) wireStrip(document.getElementById(id));
+
+  app.querySelectorAll(".key").forEach((el) => {
+    el.onclick = () => {
+      const id = el.id;
+      const s = state || {};
+      if (TOGGLES.includes(id)) {
+        s[id] = !s[id];
+        send(id, s[id]);
+        render();
+      } else if (id === "mute") {
+        s.muted = !s.muted;
+        send("mute", s.muted);
+        render();
+      } else if (id === "wifi") {
+        if (s.wifi) { armed = armed === "wifi" ? null : "wifi"; render(); }
+        else send("wifiOn");
+      } else if (id === "sleep") {
+        armed = armed === "sleep" ? null : "sleep";
+        render();
+      } else if (["previous", "toggle", "next"].includes(id)) {
+        send("media", id);
+      } else {
+        send(id);
+      }
+    };
+  });
+
+  app.querySelectorAll("[data-wifi]").forEach((b) => (b.onclick = () => {
+    armed = null;
+    send("wifiOffFor", Number(b.dataset.wifi));
+    render();
+  }));
+  app.querySelectorAll("[data-sleep]").forEach((b) => (b.onclick = () => { armed = null; send("sleep"); render(); }));
+  app.querySelectorAll("[data-cancel]").forEach((b) => (b.onclick = () => { armed = null; render(); }));
+
+  document.getElementById("signout").onclick = async () => {
+    await api("/api/logout", { method: "POST", body: "{}" }).catch(() => {});
+    socket?.close();
+    location.reload();
+  };
+  document.getElementById("shortcuts").ontoggle = (ev) => ev.target.open && loadTokens();
+}
+
+function wireStrip(el) {
+  const action = el.id;
+  const fill = el.querySelector(".fill");
+  const inner = fill.querySelector(".label");
+  const valueEls = el.querySelectorAll(".value");
+  inner.style.width = `${el.clientWidth}px`;
+  let lastSent = 0;
+  let pending = null;
+
+  const show = (v) => {
+    fill.style.width = `${v * 100}%`;
+    valueEls.forEach((n) => (n.textContent = pct(v)));
+    el.setAttribute("aria-valuenow", Math.round(v * 100));
+  };
+  // Send at most every 80 ms while dragging, and always the final value.
+  const push = (v, final) => {
+    (state || {})[action] = v;
+    const now = Date.now();
+    clearTimeout(pending);
+    if (final || now - lastSent > 80) { lastSent = now; send(action, v); }
+    else pending = setTimeout(() => { lastSent = Date.now(); send(action, v); }, 80);
+  };
+  const at = (ev) => {
+    const r = el.getBoundingClientRect();
+    return Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width));
+  };
+
+  el.onpointerdown = (ev) => {
+    if (el.getAttribute("aria-disabled") === "true") return;
+    el.setPointerCapture(ev.pointerId);
+    dragging = action;
+    const v = at(ev); show(v); push(v);
+  };
+  el.onpointermove = (ev) => {
+    if (dragging !== action) return;
+    const v = at(ev); show(v); push(v);
+  };
+  el.onpointerup = el.onpointercancel = (ev) => {
+    if (dragging !== action) return;
+    dragging = null;
+    push(at(ev), true);
+  };
+  el.onkeydown = (ev) => {
+    const step = { ArrowRight: 0.0625, ArrowUp: 0.0625, ArrowLeft: -0.0625, ArrowDown: -0.0625 }[ev.key];
+    if (step === undefined || el.getAttribute("aria-disabled") === "true") return;
+    ev.preventDefault();
+    const v = Math.min(1, Math.max(0, ((state || {})[action] ?? 0) + step));
+    show(v); push(v, true);
+  };
+}
+
+// MARK: Shortcuts tokens
+
+async function loadTokens() {
+  const box = document.getElementById("tokens");
+  const list = await api("/api/tokens").catch((e) => (box.textContent = e.message, null));
+  if (!list) return;
+  box.innerHTML = `
+    <ul class="tokens">${list.map((t) => `<li><span>${escapeHTML(t.name)}</span>
+      <button class="link" data-revoke="${t.id}" aria-label="Revoke ${escapeHTML(t.name)}">revoke</button></li>`).join("")}</ul>
+    <form id="newtoken">
+      <label for="tokenname">Name</label>
+      <input id="tokenname" name="tokenname" value="iPhone Control Center" maxlength="40">
+      <button class="primary" type="submit">Make a token</button>
+    </form>
+    <div id="newsecret"></div>`;
+  box.querySelectorAll("[data-revoke]").forEach((b) => (b.onclick = async () => {
+    await api(`/api/tokens/${b.dataset.revoke}`, { method: "DELETE" });
+    loadTokens();
+  }));
+  document.getElementById("newtoken").onsubmit = async (ev) => {
+    ev.preventDefault();
+    const t = await api("/api/tokens", { method: "POST", body: JSON.stringify({ name: document.getElementById("tokenname").value }) });
+    await loadTokens();
+    document.getElementById("newsecret").innerHTML = `
+      <p class="fine">Shown once. In Shortcuts, add "Get Contents of URL" with:</p>
+      <p class="secret">${location.origin}/api/command</p>
+      <p class="fine">Method POST, header <code>Authorization</code> = <code>Bearer</code> and this token:</p>
+      <p class="secret">${escapeHTML(t.token)}</p>
+      <p class="fine">Request body JSON, for example <code>{"action":"lock"}</code>, <code>{"action":"darkMode","value":"toggle"}</code> or <code>{"action":"volume","delta":0.1}</code>.</p>`;
+  };
+}
+
+start();

@@ -12,42 +12,44 @@ The Mac is a 13" MacBook Pro, M2 (Mac14,7), on macOS 26.5.
 | Also from Control Center | Yes, as a second page of iPhone Control Center buttons. Each button is an iOS shortcut that calls the same API as the web app with "Get Contents of URL" and a token. Built-in Shortcuts only, no extra app. |
 | Screen sharing | No. |
 | Mac controlling the phone | Dropped. |
-| Where the web app lives | On a small always-on relay server, not on the Mac. See "Why a relay". |
+| Where the web app lives | On a relay server, not on the Mac: a Cloudflare Worker with one Durable Object. See "Why a relay". |
+| Wi-Fi | Only "off for 5, 15 or 60 minutes". A detached process turns it back on, so the Mac can't be cut off for good. |
 | Mac side | A Swift menu bar app (same Swift Package + `build.sh` setup as the other tools in `laptop-tools/`). |
 | First version | Assumes the Mac is awake with the lid open. Waking it from sleep is a stretch goal. |
 | What the Mac may run | A fixed list of commands. The relay can never send arbitrary shell commands, so someone who breaks into the relay can only press the same buttons I can. |
 
 ## Why a relay
 
-A local API on the Mac only answers while the Mac is awake and on a network the phone can reach. From far away that means port forwarding or a VPN app, and a sleeping Mac answers nothing, so the phone couldn't even say "asleep".
+A local API on the Mac only answers while the Mac is awake and on a network the phone can reach. From far away that means port forwarding or a VPN app, and a sleeping Mac answers nothing, so the phone couldn't even say "offline".
 
 So the Mac opens an outbound connection to a server I host, and the phone talks to that server:
 
 ```
-phone web app / Control Center shortcut
-        |  HTTPS, logged in
-        v
-relay (Vercel: web app + API + small store)
-        ^  outbound HTTPS from the Mac, long-poll
-        |
-Mac menu bar app  ---  root helper (pmset etc.)
+phone web app ----------- WebSocket, passkey session --+
+Control Center shortcut - HTTPS, Bearer token ---------+
+                                                       v
+                     Cloudflare Worker + one Durable Object ("the Mac")
+                                                       ^
+                                                       |  outbound WebSocket, Mac token
+                                         Mac menu bar app (Mac Remote.app)
 ```
 
-- No open ports on the Mac or the home router. Works on any Wi-Fi.
-- The relay keeps the last state the Mac reported, so the phone always shows something: "awake, volume 40%, Wi-Fi on" or "asleep since 14:02, battery 71%".
-- Commands sent while the Mac is asleep wait in a queue and run on its next wake.
-- The Mac long-polls the relay (a request that the server holds open about 25 s until there's a command), so commands land in under a second while it's awake. It posts its state whenever something changes.
-- The phone page refreshes state every second or two while it's open (or over server-sent events).
+- No open ports on the Mac or the home router. Works on any network.
+- The Durable Object keeps the last state the Mac reported, so the phone always shows something: "online, 71%" or "offline, last seen 14:02".
+- The Mac and the phone each hold a WebSocket to the same object. A tap on the phone goes straight down the Mac's socket, and every state change goes straight up to the phone.
+- The Mac pings every 20 s. The object answers pings without waking up, and counts the Mac as offline after 60 s without a ping or message. Before sleeping, the Mac says so and closes the socket.
+- A command sent while the Mac is offline fails right away with "Mac is offline". There's no queue in the first version.
 
-Stack for the relay: Next.js on Vercel and a Redis store for state, the command queue and sessions. Open question below on whether Cloudflare Workers with Durable Objects fits better, because they hold real WebSockets.
+Code: `relay/` (Worker, Durable Object and the phone page in `relay/public`). Design notes for the page: `relay/DESIGN.md`.
 
 ## Login and security
 
-- Phone login: a passkey (Face ID). One user, me. The first passkey gets registered with a one-time setup code printed by the Mac app; after that registration is closed.
-- Control Center shortcuts: a separate long random token, stored in the shortcut, only allowed to call the command endpoints. Revocable from the web app.
-- Mac to relay: its own device token, made at pairing time and kept in the Mac Keychain.
-- Commands carry an expiry (say 2 minutes for "volume 30%", longer for "wake and stay awake") so an old queued command doesn't fire hours later.
-- Every command is logged on both sides.
+- Phone login: a passkey (Face ID). One user, me. Registering a passkey needs the setup code (a Worker secret); once one passkey exists, adding another also needs a signed-in session.
+- Sessions: random token in a `__Host-` cookie (Secure, HttpOnly, SameSite=Strict), 30 days, stored hashed.
+- Requests from the page must carry this site's Origin; that covers the phone WebSocket too.
+- Control Center shortcuts: a separate long random token per shortcut set, made and revoked on the page, stored hashed. It can only read state and send commands.
+- Mac to relay: its own token (Worker secret `MAC_TOKEN`). On the Mac it's in `~/Library/Application Support/Mac Remote/config.json`, readable only by me. (Not the Keychain: the app and `mr` are unsigned separate binaries, so the Keychain would prompt after every rebuild.)
+- The Worker checks every command against the fixed list in `relay/src/commands.ts`, and the Mac checks it again when decoding.
 
 ## Controls
 
@@ -99,13 +101,12 @@ If any of these lands, the plan grows a root helper (launchd daemon talking to t
 ## Pieces to build (first version)
 
 1. **Controls library + CLI.** A Swift library that reads and sets every control in the table, and a small `mr` command line tool to test each one by hand.
-2. **Mac menu bar app.** Uses the library, watches for changes, long-polls the relay, posts state. The menu shows connection status, pairing, and the command log.
+2. **Mac menu bar app.** Uses the library, holds a WebSocket to the relay, sends state when it changes (checked every second). The menu shows connection status and the last command.
 3. **Low Power Mode permission.** `pmset -a lowpowermode` needs root. In the first version a sudoers rule installed once allows exactly `/usr/bin/pmset -a lowpowermode 0` and `1` for my user, nothing else.
-4. **Relay.** API for the Mac (long-poll, post state), API for the phone (state, send command), passkey login, token management, command queue with expiries.
+4. **Relay.** Mac WebSocket, phone WebSocket, HTTP API for Shortcuts, passkey login, token management.
 5. **Phone web app.** One screen of tiles in the layout of Control Center: sliders for volume and brightness, toggles for the rest, the "last seen" line. Installable to the home screen.
 6. **Control Center page.** A set of iOS shortcuts, one per button, and short instructions for adding them as Control Center controls.
 
 ## Open questions
 
-- Relay host: Vercel + Redis (fits what I already use) or Cloudflare Workers + Durable Objects (real WebSockets, a single always-on object per Mac)?
-- Wi-Fi: leave the toggle out of the remote, or offer only "off for N minutes"?
+- Do Not Disturb / Focus, output device switching and now-playing title aren't built yet.

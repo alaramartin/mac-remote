@@ -8,6 +8,7 @@ usage: mr                         print state as JSON
        mr nightshift on|off | dark on|off | bluetooth on|off | lowpower on|off
        mr wifi-off <minutes> | wifi-on | lock | display-sleep | sleep
        mr media play|pause|toggle|next|previous
+       mr pair <relay url>            store the relay URL, and read the Mac token from stdin
 """
 
 func flag(_ s: String) -> Bool? { ["on": true, "off": false][s] }
@@ -18,6 +19,12 @@ enc.outputFormatting = [.prettyPrinted, .sortedKeys]
 
 if args.isEmpty {
     print(String(data: try enc.encode(MacState.read()), encoding: .utf8)!)
+    exit(0)
+}
+
+if args[0] == "pair", args.count == 2, let url = URL(string: args[1]) {
+    guard let token = readLine()?.trimmingCharacters(in: .whitespaces), !token.isEmpty else { print("no token on stdin"); exit(2) }
+    do { try RelayConfig.save(url: url, token: token); print("saved") } catch { print("error: \(error)"); exit(1) }
     exit(0)
 }
 

@@ -51,6 +51,7 @@ public enum Command: Codable, Equatable {
     case keepAwake(Bool)
     case lock
     case displaySleep
+    case screenSaver
     case sleep
     case media(MediaCommand)
 
@@ -69,6 +70,7 @@ public enum Command: Codable, Equatable {
         case .keepAwake(let on): try Power.setKeepAwake(on)
         case .lock: try Power.lock()
         case .displaySleep: try Power.displaySleep()
+        case .screenSaver: try Power.screenSaver()
         case .sleep: try Power.sleep()
         case .media(let c): try Media.send(c)
         }

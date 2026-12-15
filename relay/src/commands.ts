@@ -19,6 +19,7 @@ const ACTIONS: Record<string, Kind> = {
   wifiOn: "none",
   lock: "none",
   displaySleep: "none",
+  screenSaver: "none",
   sleep: "none",
   media: "media",
 };

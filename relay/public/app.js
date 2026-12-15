@@ -12,6 +12,7 @@ const ICON = {
   keyboard: svg('<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>'),
   lock: svg('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
   screenOff: svg('<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M4 3l16 16"/>'),
+  saver: svg('<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M6 12c2-4 4-4 6 0s4 4 6 0"/>'),
   moon: svg('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'),
   prev: svg('<path d="M11 6l-6 6 6 6zM19 6l-6 6 6 6z" fill="currentColor"/>'),
   playPause: svg('<path d="M4 6l8 6-8 6z" fill="currentColor"/><path d="M15 6v12M20 6v12"/>'),
@@ -261,6 +262,7 @@ function render() {
     <section class="keys" aria-label="Keys">
       <div class="row">
         ${key("lock", "lock", ICON.lock)}
+        ${key("screenSaver", "screen saver", ICON.saver)}
         ${key("displaySleep", "screen off", ICON.screenOff)}
         ${key("sleep", "sleep", ICON.moon)}
       </div>

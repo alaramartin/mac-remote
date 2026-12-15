@@ -58,6 +58,8 @@ Each control has a way to set it and a way to read it back (for live state). "Ro
 | Control | Set | Read |
 |---|---|---|
 | Lock screen | Private `SACLockScreenImmediate` (login.framework), or `pmset displaysleepnow` with "require password immediately" | `CGSessionCopyCurrentDictionary` → `CGSSessionScreenIsLocked` |
+| Screen saver | `open -a ScreenSaverEngine` (locks after the "require password" delay in Lock Screen settings) | n/a |
+| Screen off | `pmset displaysleepnow` (Mac stays awake and online) | n/a |
 | Sleep now | `pmset sleepnow` | n/a (Mac goes offline) |
 | Volume, mute | CoreAudio on the default output device | CoreAudio, with a listener so changes made on the Mac show up too |
 | Output device | CoreAudio | CoreAudio |

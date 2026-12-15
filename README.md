@@ -1,6 +1,6 @@
 # Mac Remote
 
-Control this Mac from your phone: brightness, volume, keyboard light, lock, screen off, sleep, media keys, Wi-Fi, Bluetooth, Night Shift, dark mode, Low Power Mode and keep awake, with live state. Works from any network while the Mac is awake.
+Control this Mac from your phone: brightness, volume, keyboard light, lock, screen saver, screen off, sleep, media keys, Wi-Fi, Bluetooth, Night Shift, dark mode, Low Power Mode and keep awake, with live state. Works from any network while the Mac is awake.
 
 Three parts:
 
@@ -33,7 +33,7 @@ On the page, open "Control Center shortcuts" and make a token. For each button, 
 - Method: POST
 - Header: `Authorization` = `Bearer <token>`
 - Request body (JSON), one of:
-  - `{"action":"lock"}`, `{"action":"displaySleep"}`, `{"action":"sleep"}`
+  - `{"action":"lock"}`, `{"action":"screenSaver"}`, `{"action":"displaySleep"}`, `{"action":"sleep"}`
   - `{"action":"darkMode","value":"toggle"}` (also `nightShift`, `bluetooth`, `lowPowerMode`, `keepAwake`, `mute`; or `true`/`false`)
   - `{"action":"volume","delta":0.1}`, `{"action":"brightness","value":0.5}` (also `keyboardBrightness`)
   - `{"action":"media","value":"toggle"}` (`play`, `pause`, `next`, `previous`)

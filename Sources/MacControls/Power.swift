@@ -58,6 +58,9 @@ public enum Power {
     }
 
     public static func displaySleep() throws { try run("/usr/bin/pmset", ["displaysleepnow"]) }
+    public static func screenSaver() throws {
+        try run("/usr/bin/open", ["-a", "/System/Library/CoreServices/ScreenSaverEngine.app"])
+    }
     public static func sleep() throws { try run("/usr/bin/pmset", ["sleepnow"]) }
 
     // MARK: Keep awake (lid open)

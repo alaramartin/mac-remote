@@ -41,6 +41,7 @@ public struct WireCommand: Decodable {
         case "wifiOn": return .wifiOn
         case "lock": return .lock
         case "displaySleep": return .displaySleep
+        case "screenSaver": return .screenSaver
         case "sleep": return .sleep
         case "media":
             guard case .string(let s)? = value, let m = MediaCommand(rawValue: s) else { throw ControlError("unknown media command") }

@@ -6,7 +6,7 @@ let usage = """
 usage: mr                         print state as JSON
        mr volume 0.4 | mute on|off | brightness 0.7 | keyboard 0.5
        mr nightshift on|off | dark on|off | bluetooth on|off | lowpower on|off
-       mr wifi-off <minutes> | wifi-on | lock | display-sleep | sleep
+       mr wifi-off <minutes> | wifi-on | lock | screensaver | display-sleep | sleep
        mr media play|pause|toggle|next|previous
        mr pair <relay url>            store the relay URL, and read the Mac token from stdin
 """
@@ -42,6 +42,7 @@ case "wifi-off": Int(value).map { .wifiOffFor(minutes: $0) }
 case "wifi-on": .wifiOn
 case "lock": .lock
 case "display-sleep": .displaySleep
+case "screensaver": .screenSaver
 case "sleep": .sleep
 case "media": MediaCommand(rawValue: value).map { .media($0) }
 default: nil

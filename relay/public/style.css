@@ -133,10 +133,16 @@ h1 {
   outline-offset: 2px;
 }
 
-/* Tiles */
+.strip-row { display: grid; grid-template-columns: 1fr 66px; gap: 8px; }
 
-.keys { display: grid; gap: 8px; margin-bottom: 8px; }
-.row { display: grid; gap: 8px; grid-template-columns: repeat(4, 1fr); }
+/* Media keys under the sliders, icons only, as tall as a slider */
+.media { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+
+/* Tiles, one row per group: connections, display, power. Groups sit further apart than tiles in a group. */
+
+.keys { display: grid; gap: 14px; margin-bottom: 8px; }
+.row { display: grid; gap: 8px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.row.wide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
 .key {
   appearance: none;
@@ -160,6 +166,10 @@ h1 {
 }
 
 .key svg { color: var(--icon); }
+
+.key.icon { min-height: 66px; align-items: center; justify-content: center; padding: 0; }
+.media .key.icon svg { width: 26px; height: 26px; color: var(--ink-mid); }
+.key.icon[aria-pressed="true"] svg { color: var(--on-ink); }
 .key:active { transform: scale(0.97); }
 .key:disabled { opacity: 0.35; cursor: default; }
 

@@ -231,6 +231,12 @@ function strip(id, name, icon, value) {
   </div>`;
 }
 
+/** A wide or square button with only an icon; the label is for screen readers. */
+function iconKey(id, label, icon, pressed, extra = "") {
+  const p = pressed === undefined ? "" : ` aria-pressed="${pressed === true}"`;
+  return `<button class="key icon${extra}" id="${id}" aria-label="${label}"${p}${online ? "" : " disabled"}>${icon}</button>`;
+}
+
 function key(id, label, icon, pressed, extra = "") {
   const p = pressed === undefined ? "" : ` aria-pressed="${pressed === true}"`;
   return `<button class="key${extra}${armed === id ? " armed" : ""}" id="${id}"${p}${online ? "" : " disabled"}>${icon}<span>${label}</span></button>`;
@@ -260,35 +266,37 @@ function render() {
 
     <section class="strips" aria-label="Sliders">
       ${strip("brightness", "brightness", ICON.sun, s.brightness)}
-      ${strip("volume", "volume", s.muted ? ICON.muted : ICON.speaker, s.volume)}
+      <div class="strip-row">
+        ${strip("volume", "volume", s.muted ? ICON.muted : ICON.speaker, s.volume)}
+        ${iconKey("mute", "mute", ICON.muted, s.muted)}
+      </div>
       ${strip("keyboardBrightness", "keyboard", ICON.keyboard, s.keyboardBrightness)}
+      <div class="media" role="group" aria-label="Media">
+        ${iconKey("previous", "back", ICON.prev)}
+        ${iconKey("toggle", "play or pause", ICON.playPause)}
+        ${iconKey("next", "next", ICON.next)}
+      </div>
     </section>
 
-    <section class="keys" aria-label="Keys">
-      <div class="row">
-        ${key("lock", "lock", ICON.lock)}
+    <section class="keys" aria-label="Settings">
+      <div class="row wide" role="group" aria-label="Connections">
+        ${key("wifi", s.wifi && s.wifiNetwork ? `wi-fi, ${escapeHTML(s.wifiNetwork)}` : "wi-fi", ICON.wifi, s.wifi)}
+        ${key("bluetooth", "bluetooth", ICON.bluetooth, s.bluetooth)}
+      </div>
+      ${wifiChoice}
+      <div class="row" role="group" aria-label="Display">
+        ${key("nightShift", "night shift", ICON.nightShift, s.nightShift)}
+        ${key("darkMode", "dark mode", ICON.dark, s.darkMode)}
         ${key("screenSaver", "screen saver", ICON.saver, s.screenSaverRunning)}
         ${key("displayOff", "screen off", ICON.screenOff, s.displayAsleep)}
+      </div>
+      <div class="row" role="group" aria-label="Power">
+        ${key("keepAwake", "keep awake", ICON.awake, s.keepAwake)}
+        ${key("lowPowerMode", "low power", ICON.lowPower, s.lowPowerMode)}
+        ${key("lock", "lock", ICON.lock)}
         ${key("sleep", "sleep", ICON.moon, undefined, " warn")}
       </div>
       ${sleepChoice}
-      <div class="row">
-        ${key("previous", "back", ICON.prev)}
-        ${key("toggle", "play / pause", ICON.playPause)}
-        ${key("next", "next", ICON.next)}
-        ${key("mute", "mute", ICON.muted, s.muted)}
-      </div>
-      <div class="row">
-        ${key("wifi", "wi-fi", ICON.wifi, s.wifi)}
-        ${key("bluetooth", "bluetooth", ICON.bluetooth, s.bluetooth)}
-        ${key("nightShift", "night shift", ICON.nightShift, s.nightShift)}
-        ${key("darkMode", "dark", ICON.dark, s.darkMode)}
-      </div>
-      ${wifiChoice}
-      <div class="row">
-        ${key("lowPowerMode", "low power", ICON.lowPower, s.lowPowerMode)}
-        ${key("keepAwake", "keep awake", ICON.awake, s.keepAwake)}
-      </div>
     </section>
 
     <p class="fault" id="fault" role="status">${escapeHTML(fault)}</p>

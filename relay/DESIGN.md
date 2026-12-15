@@ -22,19 +22,19 @@ The page is always dark; it follows the screen saver, not the phone's light or d
 
 ## Type
 
-SF Pro (`-apple-system`). Sizes: 26 (slider numbers), 24 (Mac name), 15 (slider labels, lists), 14 (status), 12.5 (tile labels). Numbers use tabular figures so they don't jitter while dragging. Labels are lowercase, as on Apple keyboards.
+SF Pro (`-apple-system`). Tile rows are grouped by what they do, with more space between groups than between tiles. Sizes: 26 (slider numbers), 24 (Mac name), 15 (slider labels, lists), 14 (status), 12.5 (tile labels). Numbers use tabular figures so they don't jitter while dragging. Labels are lowercase, as on Apple keyboards.
 
 ## Layout
 
 ```
 MacBook Pro                      ● online  71%
 [|||||||ribbed|||||||  brightness        62]
-[|||||ribbed|||  volume                  42]
+[|||||ribbed|||  volume              42][mute]
 [||| keyboard                            20]
-[lock] [screen saver] [screen off] [sleep]     tiles, 14px corners
-[back] [play/pause]   [next]       [mute]
-[wi-fi] [bluetooth]   [night shift] [dark]
-[low power] [keep awake]
+[   ◀◀   ] [   ▶ II   ] [   ▶▶   ]          media, icons only, slider height
+[     wi-fi     ] [    bluetooth    ]       connections
+[night shift] [dark] [screen saver] [screen off]   display
+[keep awake] [low power] [lock] [sleep]            power
 Control Center shortcuts / sign out
 ```
 

@@ -3,7 +3,7 @@
   "short_name": "Mac",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#D7D9DC",
-  "theme_color": "#D7D9DC",
+  "background_color": "#170F0F",
+  "theme_color": "#170F0F",
   "icons": [{ "src": "/icon.png", "sizes": "512x512", "type": "image/png" }]
 }

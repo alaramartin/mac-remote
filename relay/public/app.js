@@ -201,7 +201,7 @@ function setFault(text) {
 // MARK: Rendering
 
 const escapeHTML = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const pct = (v) => `${Math.round(v * 100)}%`;
+const pct = (v) => Math.round(v * 100);
 
 function timeAgo(ms) {
   if (!ms) return "";
@@ -231,9 +231,9 @@ function strip(id, name, icon, value) {
   </div>`;
 }
 
-function key(id, label, icon, pressed) {
+function key(id, label, icon, pressed, extra = "") {
   const p = pressed === undefined ? "" : ` aria-pressed="${pressed === true}"`;
-  return `<button class="key${armed === id ? " armed" : ""}" id="${id}"${p}${online ? "" : " disabled"}>${icon}<span>${label}</span></button>`;
+  return `<button class="key${extra}${armed === id ? " armed" : ""}" id="${id}"${p}${online ? "" : " disabled"}>${icon}<span>${label}</span></button>`;
 }
 
 function render() {
@@ -260,10 +260,7 @@ function render() {
 
     <section class="strips" aria-label="Sliders">
       ${strip("brightness", "brightness", ICON.sun, s.brightness)}
-      <div class="strip-row">
-        ${strip("volume", "volume", s.muted ? ICON.muted : ICON.speaker, s.volume)}
-        ${key("mute", "mute", ICON.muted, s.muted).replace('class="key', 'class="key mute')}
-      </div>
+      ${strip("volume", "volume", s.muted ? ICON.muted : ICON.speaker, s.volume)}
       ${strip("keyboardBrightness", "keyboard", ICON.keyboard, s.keyboardBrightness)}
     </section>
 
@@ -272,13 +269,14 @@ function render() {
         ${key("lock", "lock", ICON.lock)}
         ${key("screenSaver", "screen saver", ICON.saver, s.screenSaverRunning)}
         ${key("displayOff", "screen off", ICON.screenOff, s.displayAsleep)}
-        ${key("sleep", "sleep", ICON.moon)}
+        ${key("sleep", "sleep", ICON.moon, undefined, " warn")}
       </div>
       ${sleepChoice}
       <div class="row">
         ${key("previous", "back", ICON.prev)}
         ${key("toggle", "play / pause", ICON.playPause)}
         ${key("next", "next", ICON.next)}
+        ${key("mute", "mute", ICON.muted, s.muted)}
       </div>
       <div class="row">
         ${key("wifi", "wi-fi", ICON.wifi, s.wifi)}

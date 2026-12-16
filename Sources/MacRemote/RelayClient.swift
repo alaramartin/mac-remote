@@ -17,6 +17,8 @@ final class RelayClient: NSObject, URLSessionWebSocketDelegate {
     private var lastMessage: MessageOverlay.Report?
     private var stateTimer: Timer?
     private var pingTimer: Timer?
+    private var noticeTimer: Timer?
+    private var lastNotices: [String] = []
     private var retry = 0
     private var asleep = false
 
@@ -59,6 +61,15 @@ final class RelayClient: NSObject, URLSessionWebSocketDelegate {
             stateTimer?.invalidate()
             stateTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated { self?.pushState() }
+            }
+            // Banners last about five seconds, so they're checked more often than the rest of the state.
+            noticeTimer?.invalidate()
+            noticeTimer = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    let notices = Notifications.onScreen()
+                    if notices != self.lastNotices { self.lastNotices = notices; self.pushState() }
+                }
             }
             pingTimer?.invalidate()
             pingTimer = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in
@@ -161,6 +172,7 @@ final class RelayClient: NSObject, URLSessionWebSocketDelegate {
 
     private func dropped(_ why: String) {
         stateTimer?.invalidate()
+        noticeTimer?.invalidate()
         pingTimer?.invalidate()
         task = nil
         guard !asleep else { return }
@@ -177,6 +189,7 @@ final class RelayClient: NSObject, URLSessionWebSocketDelegate {
         asleep = true
         sendText(#"{"type":"sleeping"}"#)
         stateTimer?.invalidate()
+        noticeTimer?.invalidate()
         pingTimer?.invalidate()
     }
 

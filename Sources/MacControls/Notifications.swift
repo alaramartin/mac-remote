@@ -30,6 +30,27 @@ public enum Notifications {
         return closed
     }
 
+    /// The app name of each notification on screen, newest first. Empty without Accessibility access.
+    public static func onScreen() -> [String] {
+        guard AXIsProcessTrusted(),
+              let pid = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first?.processIdentifier
+        else { return [] }
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.5)
+        var apps: [String] = []
+        for window in children(app, "AXWindows") {
+            visit(window) { element in
+                guard (string(element, "AXSubrole"))?.hasPrefix("AXNotificationCenter") == true,
+                      closeAction(element) != nil else { return false }
+                // The description reads "App, Title, Body".
+                let description = string(element, "AXDescription") ?? ""
+                apps.append(description.components(separatedBy: ", ").first ?? "")
+                return true
+            }
+        }
+        return apps
+    }
+
     /// "Clear All" on a stack, "Close" on a single notification. Custom action names look like
     /// "Name:Close\nTarget:0x0\nSelector:(null)".
     static func closeAction(_ e: AXUIElement) -> String? {

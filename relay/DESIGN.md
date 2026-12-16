@@ -32,7 +32,6 @@ MacBook Pro                      ● online  71%
 [|||||ribbed|||  volume              42][mute]
 [||| keyboard                            20]
 [   ◀◀   ] [   ▶ II   ] [   ▶▶   ]          media, icons only, slider height
-[ dismiss notification                   ]   one line, closes the banners on screen
 [  output name  ] [   input name    ]       sound; a tap opens the device list below
 [     wi-fi     ] [    bluetooth    ]       connections
 [night shift] [dark] [screen saver] [screen off]   display
@@ -44,6 +43,8 @@ Control Center shortcuts / sign out
 ```
 
 Tile rows are grouped by what they do, with more space between groups than between tiles.
+
+While the Mac has notifications on screen, a ribbed bar slides up pinned to the bottom of the phone: "dismiss Messages notification", or "dismiss 3 notifications". Tapping it closes them, and the bar goes away when they're gone. It floats over the page so nothing above it moves when it appears.
 
 ## Sound devices
 

@@ -23,6 +23,8 @@ public struct MacState: Codable, Equatable {
     public var displayAsleep: Bool
     public var screenSaverRunning: Bool
     public var battery: Battery?
+    /// App names of the notifications on screen.
+    public var notifications: [String]
 
     public static func read() -> MacState {
         MacState(
@@ -46,7 +48,8 @@ public struct MacState: Codable, Equatable {
             locked: Power.screenLocked(),
             displayAsleep: Power.displayAsleep(),
             screenSaverRunning: Power.screenSaverRunning(),
-            battery: Power.battery())
+            battery: Power.battery(),
+            notifications: Notifications.onScreen())
     }
 }
 

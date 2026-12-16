@@ -174,6 +174,29 @@ h1 {
 /* A full-width key that reads in one line: icon, then label */
 .key.bar { min-height: 56px; flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; padding: 0 14px; font-size: 14px; }
 
+/* Pinned over the bottom of the page while the Mac shows a notification, so nothing above it moves. */
+#notice {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  max-width: 480px;
+  margin: 0 auto;
+  z-index: 10;
+}
+#notice .key.bar {
+  width: 100%;
+  min-height: 60px;
+  background: var(--ribbed);
+  color: var(--on-ink);
+  font-weight: 600;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+  animation: rise 160ms ease-out;
+}
+#notice .key.bar svg { color: var(--on-ink); }
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+@media (prefers-reduced-motion: reduce) { #notice .key.bar { animation: none; } }
+
 .key.icon { min-height: 66px; align-items: center; justify-content: center; padding: 0; }
 .media .key.icon svg { width: 26px; height: 26px; color: var(--ink-mid); }
 .key.icon[aria-pressed="true"] svg { color: var(--on-ink); }
@@ -362,3 +385,6 @@ details[open] summary { margin-bottom: 12px; }
 @media (prefers-reduced-motion: reduce) {
   .key { transition: none; }
 }
+
+/* Room to scroll the last controls out from under the notification bar */
+main:has(#notice button) { padding-bottom: 90px; }

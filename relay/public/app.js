@@ -297,7 +297,7 @@ function render() {
 
   if (!document.getElementById("controls")) {
     // The message box sits outside the parts that redraw, so typing survives state updates.
-    app.innerHTML = `<div id="controls"></div>${messageSection()}<div id="tail"></div>`;
+    app.innerHTML = `<div id="controls"></div>${messageSection()}<div id="tail"></div><div id="notice"></div>`;
     wireMessage();
   }
 
@@ -322,7 +322,6 @@ function render() {
     </section>
 
     <section class="keys" aria-label="Settings">
-      <button class="key bar" id="dismissNotifications"${online ? "" : " disabled"}>${ICON.bellOff}<span>dismiss notification</span></button>
       <div class="row wide" role="group" aria-label="Sound">
         ${deviceKey("output", "output", outputLabel(s), ICON.output)}
         ${deviceKey("input", "input", s.input || "input", ICON.mic)}
@@ -360,7 +359,29 @@ function render() {
     </footer>`;
 
   updateMessage();
+  updateNotice();
   wire();
+}
+
+// MARK: Notifications on the Mac
+
+/** A bar pinned to the bottom of the phone while the Mac has notifications on screen. */
+function updateNotice() {
+  const box = document.getElementById("notice");
+  const apps = online ? (state || {}).notifications || [] : [];
+  const label = apps.length > 1 ? `dismiss ${apps.length} notifications`
+    : apps.length ? `dismiss ${escapeHTML(apps[0] || "the")} notification` : "";
+  if (box.dataset.label === label) return;   // redrawing would replay the slide-in
+  box.dataset.label = label;
+  box.innerHTML = label
+    ? `<button class="key bar" id="dismissNotifications">${ICON.bellOff}<span>${label}</span></button>`
+    : "";
+  const b = document.getElementById("dismissNotifications");
+  if (b) b.onclick = () => {
+    send("dismissNotifications");
+    state.notifications = [];
+    updateNotice();
+  };
 }
 
 // MARK: Message on the Mac's screen

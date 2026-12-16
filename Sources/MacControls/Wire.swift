@@ -46,6 +46,13 @@ public struct WireCommand: Decodable {
         case "media":
             guard case .string(let s)? = value, let m = MediaCommand(rawValue: s) else { throw ControlError("unknown media command") }
             return .media(m)
+        case "message":
+            guard case .string(let s)? = value else { throw ControlError("message needs text") }
+            let text = s.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty, text.count <= 280 else { throw ControlError("message needs 1 to 280 characters") }
+            return .message(text)
+        case "hideMessage": return .hideMessage
+        case "holdMessage": return .holdMessage(try flag())
         default: throw ControlError("unknown action \(action)")
         }
     }

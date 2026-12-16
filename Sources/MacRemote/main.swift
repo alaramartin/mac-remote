@@ -32,7 +32,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.lastLine.title = ok ? "\(time): \(text)" : "\(time): failed, \(text)"
         }
         relay.onApplied = { command in
-            if let content = HUDContent.after(command) { HUD.shared.show(content) }
+            switch command {
+            case .message(let text): MessageOverlay.shared.show(text)
+            case .hideMessage: MessageOverlay.shared.hide()
+            case .holdMessage(let on): MessageOverlay.shared.hold(on)
+            default: if let content = HUDContent.after(command) { HUD.shared.show(content) }
+            }
         }
         show(relay.status)
         relay.start()

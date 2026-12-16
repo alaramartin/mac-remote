@@ -211,6 +211,39 @@ h1 {
 
 /* Messages, setup and the bottom section */
 
+/* Message on the Mac's screen. */
+
+.message { margin-top: 22px; }
+.message form { margin: 0; gap: 8px; }
+
+textarea {
+  width: 100%;
+  font: inherit;
+  font-size: 17px;
+  line-height: 1.4;
+  padding: 13px 14px;
+  border-radius: 14px;
+  border: 0;
+  background: var(--tile);
+  color: var(--ink);
+  resize: none;
+}
+textarea::placeholder { color: var(--ink-soft); }
+textarea:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
+
+.message-actions { display: grid; grid-template-columns: 1fr 1fr 66px; gap: 8px; }
+.message-actions .key {
+  min-height: 66px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 15px;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 .fault { color: var(--fault); min-height: 1.45em; margin: 6px 0 0; font-size: 15px; }
 
 form { display: grid; gap: 12px; margin-top: 16px; }

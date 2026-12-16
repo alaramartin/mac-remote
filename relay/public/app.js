@@ -22,6 +22,9 @@ const ICON = {
   nightShift: svg('<path d="M3 17h18M6 17a6 6 0 0 1 12 0M12 5v2M5.6 9.6l1.4 1.4M18.4 9.6 17 11M7 21h10"/>'),
   dark: svg('<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>'),
   lowPower: svg('<rect x="2.5" y="7" width="17" height="10" rx="2"/><path d="M22 10.5v3M5.5 10v4"/>'),
+  close: svg('<path d="M6 6l12 12M18 6 6 18"/>'),
+  message: svg('<path d="M4 5h16v11H9l-5 4z"/>'),
+  hand: svg('<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11V4.5a1.5 1.5 0 0 1 3 0V12M14 11.5V6a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6h-.5a6 6 0 0 1-4.8-2.4L3.4 14.6a1.5 1.5 0 0 1 2.3-1.9L8 15"/>'),
   awake: svg('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
 };
 
@@ -258,7 +261,13 @@ function render() {
         <button data-sleep>Sleep</button><button class="plain" data-cancel>cancel</button></div>`
     : "";
 
-  app.innerHTML = `
+  if (!document.getElementById("controls")) {
+    // The message box sits outside the parts that redraw, so typing survives state updates.
+    app.innerHTML = `<div id="controls"></div>${messageSection()}<div id="tail"></div>`;
+    wireMessage();
+  }
+
+  document.getElementById("controls").innerHTML = `
     <header>
       <h1>MacBook Pro</h1>
       <p class="status">${status}<span>${batteryText(s.battery)}</span>${s.output && online ? `<span>${escapeHTML(s.output)}</span>` : ""}</p>
@@ -297,8 +306,9 @@ function render() {
         ${key("sleep", "sleep", ICON.moon, undefined, " warn")}
       </div>
       ${sleepChoice}
-    </section>
+    </section>`;
 
+  document.getElementById("tail").innerHTML = `
     <p class="fault" id="fault" role="status">${escapeHTML(fault)}</p>
 
     <footer>
@@ -309,7 +319,76 @@ function render() {
       <button class="link" id="signout">Sign out</button>
     </footer>`;
 
+  updateMessage();
   wire();
+}
+
+// MARK: Message on the Mac's screen
+
+const MESSAGE_MAX = 280;
+let holding = null;     // interval that renews the hold while the button is down
+
+function messageSection() {
+  return `
+    <section class="message" aria-label="Message on the Mac">
+      <form id="messageform">
+        <textarea id="messagetext" name="message" rows="3" maxlength="${MESSAGE_MAX}"
+          aria-label="Message for the Mac" placeholder="Message for the Mac"></textarea>
+        <div class="message-actions">
+          <button type="submit" class="key" id="showmessage">${ICON.message}<span>show</span></button>
+          <button type="button" class="key" id="holdmessage" aria-pressed="false">${ICON.hand}<span>hold</span></button>
+          <button type="button" class="key icon" id="hidemessage" aria-label="hide message">${ICON.close}</button>
+        </div>
+      </form>
+    </section>`;
+}
+
+function updateMessage() {
+  const text = document.getElementById("messagetext");
+  if (!text) return;
+  document.getElementById("showmessage").disabled = !online || !text.value.trim();
+  document.getElementById("holdmessage").disabled = !online;
+  document.getElementById("hidemessage").disabled = !online || !(state || {}).messageShowing;
+}
+
+function wireMessage() {
+  const form = document.getElementById("messageform");
+  const text = document.getElementById("messagetext");
+  const hold = document.getElementById("holdmessage");
+
+  text.oninput = updateMessage;
+  form.onsubmit = (ev) => {
+    ev.preventDefault();
+    const value = text.value.trim();
+    if (!value) return;
+    send("message", value);
+    text.value = "";
+    text.blur();
+    updateMessage();
+  };
+  document.getElementById("hidemessage").onclick = () => send("hideMessage");
+
+  // The message stays up while the button is down. The Mac drops a hold it stops hearing about,
+  // so it's renewed every second.
+  const start = () => {
+    if (holding || hold.disabled) return;
+    hold.setAttribute("aria-pressed", "true");
+    send("holdMessage", true);
+    holding = setInterval(() => send("holdMessage", true), 1000);
+  };
+  const stop = () => {
+    if (!holding) return;
+    clearInterval(holding);
+    holding = null;
+    hold.setAttribute("aria-pressed", "false");
+    send("holdMessage", false);
+  };
+  hold.onpointerdown = (ev) => { ev.preventDefault(); hold.setPointerCapture(ev.pointerId); start(); };
+  hold.onpointerup = hold.onpointercancel = hold.onlostpointercapture = stop;
+  hold.oncontextmenu = (ev) => ev.preventDefault();
+  hold.onkeydown = (ev) => { if ((ev.key === " " || ev.key === "Enter") && !ev.repeat) { ev.preventDefault(); start(); } };
+  hold.onkeyup = (ev) => { if (ev.key === " " || ev.key === "Enter") stop(); };
+  document.addEventListener("visibilitychange", () => document.hidden && stop());
 }
 
 // MARK: Input
@@ -320,7 +399,7 @@ const SCREEN = { screenSaver: "screenSaverRunning", displayOff: "displayAsleep" 
 function wire() {
   for (const id of ["brightness", "volume", "keyboardBrightness"]) wireStrip(document.getElementById(id));
 
-  app.querySelectorAll(".key").forEach((el) => {
+  document.querySelectorAll("#controls .key").forEach((el) => {
     el.onclick = () => {
       const id = el.id;
       const s = state || {};

@@ -58,6 +58,11 @@ public enum Command: Codable, Equatable {
     case screenSaver(Bool)
     case sleep
     case media(MediaCommand)
+    /// Text for the Mac Remote app to show in the middle of the screen.
+    case message(String)
+    case hideMessage
+    /// Keeps the message up while true. The phone renews it every second while the button is held.
+    case holdMessage(Bool)
 
     public func apply() throws {
         switch self {
@@ -77,6 +82,7 @@ public enum Command: Codable, Equatable {
         case .screenSaver(let on): try Power.setScreenSaver(on)
         case .sleep: try Power.sleep()
         case .media(let c): try Media.send(c)
+        case .message, .hideMessage, .holdMessage: break   // drawn by the Mac Remote app, nothing to change in macOS
         }
     }
 }

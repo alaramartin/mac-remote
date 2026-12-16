@@ -14,6 +14,7 @@ final class RelayClient: NSObject, URLSessionWebSocketDelegate {
     private var task: URLSessionWebSocketTask?
     private var session: URLSession!
     private var lastSent: MacState?
+    private var lastMessageShowing = false
     private var stateTimer: Timer?
     private var pingTimer: Timer?
     private var retry = 0
@@ -120,10 +121,13 @@ final class RelayClient: NSObject, URLSessionWebSocketDelegate {
     private func pushState() {
         guard status == .connected else { return }
         let s = MacState.read()
-        guard s != lastSent else { return }
+        let messageShowing = MessageOverlay.shared.showing
+        guard s != lastSent || messageShowing != lastMessageShowing else { return }
         lastSent = s
+        lastMessageShowing = messageShowing
         guard let data = try? JSONEncoder().encode(s),
-              let obj = try? JSONSerialization.jsonObject(with: data) else { return }
+              var obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+        obj["messageShowing"] = messageShowing
         send(json: ["type": "state", "state": obj])
     }
 

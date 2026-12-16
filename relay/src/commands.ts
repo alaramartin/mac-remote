@@ -3,7 +3,7 @@
 export type State = Record<string, unknown>;
 export type Command = { action: string; value?: number | boolean | string };
 
-type Kind = "fraction" | "bool" | "minutes" | "none" | "media";
+type Kind = "fraction" | "bool" | "minutes" | "none" | "media" | "text";
 
 const ACTIONS: Record<string, Kind> = {
   volume: "fraction",
@@ -22,12 +22,16 @@ const ACTIONS: Record<string, Kind> = {
   screenSaver: "bool",
   sleep: "none",
   media: "media",
+  message: "text",
+  hideMessage: "none",
+  holdMessage: "bool",
 };
 
 // State field that holds each toggle's current value, for "toggle" requests.
 const STATE_KEY: Record<string, string> = { mute: "muted", displayOff: "displayAsleep", screenSaver: "screenSaverRunning" };
 
 const MEDIA = ["play", "pause", "toggle", "next", "previous"];
+export const MESSAGE_MAX = 280;
 
 /** Waking the screen brings the desktop back, so it needs a fresh passkey check on the phone. */
 export function needsPasskey(c: Command): boolean {
@@ -71,6 +75,11 @@ export function resolveCommand(input: unknown, state: State | null): Command {
     case "media": {
       if (typeof value !== "string" || !MEDIA.includes(value)) throw new Error(`media needs one of ${MEDIA.join(", ")}`);
       return { action, value };
+    }
+    case "text": {
+      const text = typeof value === "string" ? value.trim() : "";
+      if (!text || text.length > MESSAGE_MAX) throw new Error(`${action} needs text of 1 to ${MESSAGE_MAX} characters`);
+      return { action, value: text };
     }
     case "none":
       return { action };

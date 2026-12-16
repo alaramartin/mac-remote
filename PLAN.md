@@ -74,6 +74,7 @@ Each control has a way to set it and a way to read it back (for live state). "Ro
 | Media play/pause/next | Private MediaRemote `MRMediaRemoteSendCommand` | Now-playing title (private MediaRemote, best effort) |
 | Battery | n/a | IOKit power sources: %, charging, time left |
 | Keep awake (lid open) | IOKit power assertion, like `caffeinate` | whether our assertion is held |
+| Message on screen | Mac Remote's own centered overlay window (`message`, `holdMessage`, `hideMessage`) | whether the card is up |
 | Restart, shut down | AppleScript to System Events (asks apps to save) | n/a |
 
 Wi-Fi off is a trap: if Wi-Fi is the only connection, turning it off cuts the Mac off from the relay and it can't be turned back on remotely. The plan is to refuse "Wi-Fi off" unless another network (Ethernet, iPhone USB) is up, or to accept it only as "Wi-Fi off for N minutes" with the Mac turning it back on by itself.

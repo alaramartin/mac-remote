@@ -1,11 +1,11 @@
 # Mac Remote
 
-Control this Mac from your phone: brightness, volume, keyboard light, lock, screen saver, screen off, sleep, media keys, Wi-Fi, Bluetooth, Night Shift, dark mode, Low Power Mode and keep awake, with live state. Works from any network while the Mac is awake.
+Control this Mac from your phone: brightness, volume, keyboard light, lock, screen saver, screen off, sleep, media keys, Wi-Fi, Bluetooth, Night Shift, dark mode, Low Power Mode and keep awake, with live state. You can also type a message on the phone and show it in the middle of the Mac's screen. Works from any network while the Mac is awake.
 
 Three parts:
 
 - `relay/`: a Cloudflare Worker with one Durable Object. Serves the phone page, handles passkey sign-in, and passes commands and state between the phone and the Mac over WebSockets.
-- `Sources/MacRemote`: the menu bar app. Keeps a WebSocket open to the relay, runs commands, sends state when it changes. Each change from the phone that the screen can show (volume, brightness, keyboard light, the toggles, media keys) also appears in a small card at the top right of the screen.
+- `Sources/MacRemote`: the menu bar app. Keeps a WebSocket open to the relay, runs commands, sends state when it changes. Each change from the phone that the screen can show (volume, brightness, keyboard light, the toggles, media keys) also appears in a small card at the top right of the screen. Messages from the phone appear in a large card in the middle.
 - `Sources/MacControls` and `Sources/mr`: the code that reads and sets each control, and a command line tool for trying them.
 
 ## Setup

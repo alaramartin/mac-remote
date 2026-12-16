@@ -68,25 +68,30 @@ public enum Power {
         if off { try run("/usr/bin/pmset", ["displaysleepnow"]) } else { wakeDisplay() }
     }
 
-    /// True while the screen saver is on screen. The launcher process runs only then.
+    /// True while the screen saver is on screen. loginwindow runs the saver, so it's asked directly.
     public static func screenSaverRunning() -> Bool {
-        (try? run("/usr/bin/pgrep", ["-x", "ScreenSaverEngine"]).status) == 0
+        typealias Fn = @convention(c) () -> UInt8
+        guard let isRunning = privateSymbol(Frameworks.login, "SACScreenSaverIsRunning", as: Fn.self) else { return false }
+        return isRunning() != 0
     }
 
     public static func setScreenSaver(_ on: Bool) throws {
-        if on {
-            try run("/usr/bin/open", ["-a", "/System/Library/CoreServices/ScreenSaverEngine.app"])
-        } else {
-            try run("/usr/bin/killall", ["ScreenSaverEngine"])
-            wakeDisplay()
-        }
+        typealias Fn = @convention(c) () -> Int32
+        let name = on ? "SACScreenSaverStartNow" : "SACScreenSaverStopNow"
+        guard let call = privateSymbol(Frameworks.login, name, as: Fn.self)
+        else { throw ControlError("screen saver control not available") }
+        let err = call()
+        guard err == 0 else { throw ControlError("\(name) failed (\(err))") }
+        if !on { wakeDisplay() }
     }
+
+    nonisolated(unsafe) static var activity: IOPMAssertionID = 0
 
     /// Turns the backlight back on and brings the desktop back, the same as touching the trackpad.
     /// It can't get past the login window once the Mac has locked.
     static func wakeDisplay() {
-        var id: IOPMAssertionID = 0
-        IOPMAssertionDeclareUserActivity("Mac Remote: wake" as CFString, kIOPMUserActiveLocal, &id)
+        // Passing the same id again renews one assertion instead of piling up new ones.
+        IOPMAssertionDeclareUserActivity("Mac Remote: wake" as CFString, kIOPMUserActiveLocal, &activity)
     }
 
     // MARK: Keep awake (lid open)

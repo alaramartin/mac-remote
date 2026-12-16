@@ -327,10 +327,15 @@ function render() {
 
 const MESSAGE_MAX = 280;
 let holding = null;     // interval that renews the hold while the button is down
+let shownMessage = null; // id of the message whose countdown is running
 
 function messageSection() {
   return `
     <section class="message" aria-label="Message on the Mac">
+      <div class="on-mac" id="onmac" role="group" aria-label="On the Mac's screen" hidden>
+        <p id="onmactext"></p>
+        <div class="countdown"><div id="onmacleft"></div></div>
+      </div>
       <form id="messageform">
         <textarea id="messagetext" name="message" rows="3" maxlength="${MESSAGE_MAX}"
           aria-label="Message for the Mac" placeholder="Message for the Mac"></textarea>
@@ -348,7 +353,22 @@ function updateMessage() {
   if (!text) return;
   document.getElementById("showmessage").disabled = !online || !text.value.trim();
   document.getElementById("holdmessage").disabled = !online;
-  document.getElementById("hidemessage").disabled = !online || !(state || {}).messageShowing;
+  const m = online ? (state || {}).message : null;
+  document.getElementById("hidemessage").disabled = !m;
+
+  // The message the Mac is showing, with the same countdown, until the Mac says it's gone.
+  const box = document.getElementById("onmac");
+  const left = document.getElementById("onmacleft");
+  box.hidden = !m;
+  if (!m) { shownMessage = null; return; }
+  document.getElementById("onmactext").textContent = m.text;
+  box.classList.toggle("held", m.held);
+  if (!m.held && m.id !== shownMessage) {
+    left.style.animation = "none";
+    void left.offsetWidth;          // restart the countdown for a newly shown message
+    left.style.animation = "";
+  }
+  shownMessage = m.held ? null : m.id;
 }
 
 function wireMessage() {

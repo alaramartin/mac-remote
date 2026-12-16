@@ -39,6 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             default: if let content = HUDContent.after(command) { HUD.shared.show(content) }
             }
         }
+        MessageOverlay.shared.onChange = { [weak self] in self?.relay.pushState() }
         show(relay.status)
         relay.start()
     }

@@ -231,6 +231,28 @@ textarea {
 textarea::placeholder { color: var(--ink-soft); }
 textarea:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
 
+.on-mac {
+  background: var(--tile);
+  border-radius: 14px;
+  padding: 16px 16px 14px;
+  margin-bottom: 8px;
+}
+.on-mac p {
+  margin: 0 0 14px;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.countdown { height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; }
+.countdown div { height: 100%; width: 0; border-radius: 3px; background: var(--ribbed); animation: drain 4s linear forwards; }
+.on-mac.held .countdown div { animation: none; width: 100%; }
+@keyframes drain { from { width: 100%; } to { width: 0; } }
+@media (prefers-reduced-motion: reduce) { .countdown div { animation: none; width: 100%; } }
+
 .message-actions { display: grid; grid-template-columns: 1fr 1fr 66px; gap: 8px; }
 .message-actions .key {
   min-height: 66px;

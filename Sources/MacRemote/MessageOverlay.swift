@@ -43,14 +43,24 @@ private final class ClickHost<V: View>: NSHostingView<V> {
 /// when it's clicked, or when it's hidden from the phone, and stays while the phone's hold button is down.
 @MainActor
 final class MessageOverlay {
+    /// What the phone is told about the card, so it can show the same message while it's up.
+    struct Report: Equatable {
+        var text: String
+        var held: Bool
+        var id: Int     // changes each time the card is shown, so the phone restarts its countdown
+        var json: [String: Any] { ["text": text, "held": held, "id": id] }
+    }
+
     static let shared = MessageOverlay()
     static let duration: TimeInterval = 4
     /// How long a hold lasts without the phone renewing it, so a dropped connection can't leave the card up.
     static let holdGrace: TimeInterval = 2.5
 
     private(set) var showing = false
+    var onChange: (() -> Void)?
     private var lastText: String?
     private var held = false
+    private var shownCount = 0
     private var hideTimer: Timer?
     private var holdTimer: Timer?
     private lazy var panel: NSPanel = {
@@ -62,6 +72,11 @@ final class MessageOverlay {
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         return p
     }()
+
+    var report: Report? {
+        guard showing, let text = lastText else { return nil }
+        return Report(text: text, held: held, id: shownCount)
+    }
 
     func show(_ text: String) {
         lastText = text
@@ -97,6 +112,7 @@ final class MessageOverlay {
         held = false
         guard showing else { return }
         showing = false
+        onChange?()
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         fade(to: 0, duration: reduceMotion ? 0 : 0.35) { [weak self] in
             guard let self, !self.showing else { return }
@@ -107,6 +123,7 @@ final class MessageOverlay {
 
     private func present(_ text: String) {
         guard let screen = NSScreen.screens.first else { return }
+        shownCount += 1
         let f = screen.frame
         let size = NSSize(width: (f.width * 0.6).rounded(), height: (f.height * 0.6).rounded())
         let view = MessageView(text: text, shownAt: Date(), duration: Self.duration, held: held)
@@ -124,6 +141,7 @@ final class MessageOverlay {
         } else {
             fade(to: 1, duration: reduceMotion ? 0 : 0.15)
         }
+        onChange?()
     }
 
     private func startHideTimer(_ after: TimeInterval) {

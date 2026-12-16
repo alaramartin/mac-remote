@@ -171,6 +171,9 @@ h1 {
 
 .key svg { color: var(--icon); }
 
+/* A full-width key that reads in one line: icon, then label */
+.key.bar { min-height: 56px; flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; padding: 0 14px; font-size: 14px; }
+
 .key.icon { min-height: 66px; align-items: center; justify-content: center; padding: 0; }
 .media .key.icon svg { width: 26px; height: 26px; color: var(--ink-mid); }
 .key.icon[aria-pressed="true"] svg { color: var(--on-ink); }

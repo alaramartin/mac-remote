@@ -27,6 +27,7 @@ const ICON = {
   close: svg('<path d="M6 6l12 12M18 6 6 18"/>'),
   message: svg('<path d="M4 5h16v11H9l-5 4z"/>'),
   hand: svg('<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11V4.5a1.5 1.5 0 0 1 3 0V12M14 11.5V6a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6h-.5a6 6 0 0 1-4.8-2.4L3.4 14.6a1.5 1.5 0 0 1 2.3-1.9L8 15"/>'),
+  bellOff: svg('<path d="M6 16V11a6 6 0 0 1 9.3-5M18 10v6l1.5 2H6.5M10 21h4M3 3l18 18"/>'),
   awake: svg('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
 };
 
@@ -321,6 +322,7 @@ function render() {
     </section>
 
     <section class="keys" aria-label="Settings">
+      <button class="key bar" id="dismissNotifications"${online ? "" : " disabled"}>${ICON.bellOff}<span>dismiss notification</span></button>
       <div class="row wide" role="group" aria-label="Sound">
         ${deviceKey("output", "output", outputLabel(s), ICON.output)}
         ${deviceKey("input", "input", s.input || "input", ICON.mic)}

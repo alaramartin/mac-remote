@@ -27,6 +27,7 @@ const ACTIONS: Record<string, Kind> = {
   holdMessage: "bool",
   output: "device",
   input: "device",
+  dismissNotifications: "none",
 };
 
 // State field that holds each toggle's current value, for "toggle" requests.

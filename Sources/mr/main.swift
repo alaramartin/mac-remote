@@ -9,6 +9,7 @@ usage: mr                         print state as JSON
        mr wifi-off <minutes> | wifi-on | lock | sleep
        mr screen-off on|off | screensaver on|off
        mr media play|pause|toggle|next|previous
+       mr dismiss                     close the notifications on screen
        mr output <id> | input <id>   ids from "outputs" and "inputs" in the state
        mr pair <relay url>            store the relay URL, and read the Mac token from stdin
 """
@@ -46,6 +47,7 @@ case "lock": .lock
 case "screen-off": flag(value).map { .displayOff($0) }
 case "screensaver": flag(value).map { .screenSaver($0) }
 case "sleep": .sleep
+case "dismiss": .dismissNotifications
 case "output": value.isEmpty ? nil : .output(value)
 case "input": value.isEmpty ? nil : .input(value)
 case "media": MediaCommand(rawValue: value).map { .media($0) }

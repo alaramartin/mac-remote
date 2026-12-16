@@ -48,7 +48,8 @@ struct HUDContent: Equatable {
             return HUDContent(icon: .symbol("mic"), title: "input", state: Audio.inputName() ?? "", lit: false)
         case .screenSaver(false), .displayOff(false):
             return HUDContent(icon: .symbol("display"), title: "screen on")
-        case .screenSaver(true), .displayOff(true), .lock, .sleep, .message, .hideMessage, .holdMessage:
+        case .screenSaver(true), .displayOff(true), .lock, .sleep, .message, .hideMessage, .holdMessage,
+             .dismissNotifications:
             return nil
         }
     }

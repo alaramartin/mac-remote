@@ -1,6 +1,6 @@
 # Mac Remote
 
-Control this Mac from your phone: brightness, volume, sound output and input (including connecting paired Bluetooth headphones and speakers), keyboard light, lock, screen saver, screen off, sleep, media keys, Wi-Fi, Bluetooth, Night Shift, dark mode, Low Power Mode and keep awake, with live state. You can also type a message on the phone and show it in the middle of the Mac's screen. Works from any network while the Mac is awake.
+Control this Mac from your phone: brightness, volume, sound output and input (including connecting paired Bluetooth headphones and speakers), keyboard light, lock, screen saver, screen off, sleep, media keys, Wi-Fi, Bluetooth, Night Shift, dark mode, Low Power Mode and keep awake, with live state. You can also close the notifications on the Mac's screen, and type a message on the phone to show in the middle of it. Works from any network while the Mac is awake.
 
 Three parts:
 
@@ -23,6 +23,7 @@ Three parts:
    ```
    Then pick Reconnect in the menu, and Open at Login if you want it.
 3. For Low Power Mode, allow exactly that one `pmset` command without a password: `scripts/install-sudoers.sh`.
+   For dismissing notifications, turn on Mac Remote in System Settings, Privacy & Security, Accessibility. The first dismiss asks for it.
 4. On the iPhone, open the relay URL in Safari, enter the setup code, and create a passkey. Share, then Add to Home Screen.
 
 ## Control Center buttons

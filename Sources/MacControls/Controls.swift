@@ -76,6 +76,8 @@ public enum Command: Codable, Equatable, Sendable {
     case input(String)
     /// Keeps the message up while true. The phone renews it every second while the button is held.
     case holdMessage(Bool)
+    /// Closes the notification banners and alerts on screen.
+    case dismissNotifications
 
     public func apply() throws {
         switch self {
@@ -97,6 +99,7 @@ public enum Command: Codable, Equatable, Sendable {
         case .media(let c): try Media.send(c)
         case .output(let id): try Audio.setOutput(id)
         case .input(let id): try Audio.setInput(id)
+        case .dismissNotifications: try Notifications.dismiss()
         case .message, .hideMessage, .holdMessage: break   // drawn by the Mac Remote app, nothing to change in macOS
         }
     }

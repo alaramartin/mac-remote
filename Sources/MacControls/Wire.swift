@@ -56,6 +56,7 @@ public struct WireCommand: Decodable {
             guard case .string(let id)? = value, !id.isEmpty, id.count <= 200 else { throw ControlError("\(action) needs a device id") }
             return action == "output" ? .output(id) : .input(id)
         case "holdMessage": return .holdMessage(try flag())
+        case "dismissNotifications": return .dismissNotifications
         default: throw ControlError("unknown action \(action)")
         }
     }

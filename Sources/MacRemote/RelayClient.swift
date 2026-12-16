@@ -104,9 +104,10 @@ final class RelayClient: NSObject, URLSessionWebSocketDelegate {
         let command: Command
         do { command = try wire.command() } catch { return finish(id, wire.action, nil, error) }
         switch command {
-        case .output, .input:
+        case .output, .input, .dismissNotifications:
             let action = wire.action
-            // Connecting a Bluetooth device waits for it, so this runs off the main thread.
+            // Connecting a Bluetooth device waits for it, and accessibility calls can wait on
+            // Notification Center, so these run off the main thread.
             DispatchQueue.global(qos: .userInitiated).async {
                 let failure: Error? = { do { try command.apply(); return nil } catch { return error } }()
                 DispatchQueue.main.async { self.finish(id, action, command, failure) }

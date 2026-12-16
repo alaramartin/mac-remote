@@ -74,6 +74,7 @@ Each control has a way to set it and a way to read it back (for live state). "Ro
 | Media play/pause/next | Private MediaRemote `MRMediaRemoteSendCommand` | Now-playing title (private MediaRemote, best effort) |
 | Battery | n/a | IOKit power sources: %, charging, time left |
 | Keep awake (lid open) | IOKit power assertion, like `caffeinate` | whether our assertion is held |
+| Dismiss notifications | Accessibility: the Close (or Clear All) action on each `AXNotificationCenter…` element in Notification Center's window. Needs the Accessibility permission | n/a |
 | Message on screen | Mac Remote's own centered overlay window (`message`, `holdMessage`, `hideMessage`) | whether the card is up |
 | Restart, shut down | AppleScript to System Events (asks apps to save) | n/a |
 

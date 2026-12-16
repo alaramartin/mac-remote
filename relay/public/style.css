@@ -283,40 +283,43 @@ textarea {
 textarea::placeholder { color: var(--ink-soft); }
 textarea:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
 
+/* Text box with a thin send key beside it, as tall as the box */
+.message form { grid-template-columns: 1fr 56px; align-items: stretch; }
+.message form .key.icon { min-height: 0; height: auto; }
+
+/* The message the Mac is showing: text, countdown and hold in one card, hide beside it */
+.shown { display: grid; grid-template-columns: 1fr 56px; gap: 8px; margin-bottom: 8px; }
+.shown[hidden] { display: none; }
+.shown > .key.icon { min-height: 0; height: auto; }
+
 .on-mac {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
   background: var(--tile);
   border-radius: 14px;
-  padding: 16px 16px 14px;
-  margin-bottom: 8px;
+  padding: 14px 10px 14px 16px;
 }
+.on-mac-text { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 12px; }
 .on-mac p {
-  margin: 0 0 14px;
+  margin: 0;
   font-size: 20px;
   font-weight: 600;
   line-height: 1.3;
-  text-align: center;
   color: var(--ink);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
 .countdown { height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; }
 .countdown div { height: 100%; width: 0; border-radius: 3px; background: var(--ribbed); animation: drain 4s linear forwards; }
-.on-mac.held .countdown div { animation: none; width: 100%; }
+.shown.held .countdown div { animation: none; width: 100%; }
 @keyframes drain { from { width: 100%; } to { width: 0; } }
 @media (prefers-reduced-motion: reduce) { .countdown div { animation: none; width: 100%; } }
 
-.message-actions { display: grid; grid-template-columns: 1fr 1fr 66px; gap: 8px; }
-.message-actions .key {
-  min-height: 66px;
-  flex-direction: row;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  font-size: 15px;
-  -webkit-touch-callout: none;
-  -webkit-user-select: none;
-  user-select: none;
-}
+/* Hold sits inside the card, a shade lighter than it */
+.on-mac .key.icon { flex: none; width: 52px; min-height: 52px; align-self: center; background: #36241F; }
+.on-mac .key.icon[aria-pressed="true"] { background: var(--ribbed); }
+#holdmessage { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: none; }
 
 .fault { color: var(--fault); min-height: 1.45em; margin: 6px 0 0; font-size: 15px; }
 

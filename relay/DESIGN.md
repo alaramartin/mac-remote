@@ -36,9 +36,8 @@ MacBook Pro                      ● online  71%
 [     wi-fi     ] [    bluetooth    ]       connections
 [night shift] [dark] [screen saver] [screen off]   display
 [keep awake] [low power] [lock] [sleep]            power
-[   text on the Mac, countdown bar       ]   while it's up
-[ message for the Mac                    ]
-[  show  ] [  hold  ] [x]                          message
+[ text on the Mac, countdown  [hold] ] [x]   while it's up
+[ message for the Mac                ] [→]   message
 Control Center shortcuts / sign out
 ```
 
@@ -56,9 +55,9 @@ A dark card (ground color, 16px corners) in the top-right corner under the menu 
 
 ## Message on the Mac
 
-A text box on the phone, under the tiles. **show** puts the text in a card in the middle of the Mac's screen: ground color, 32px corners, 60% of the screen's width and height. The text is ink, semibold, as large as fits (up to 120pt). A ribbed bar along the bottom empties over 4 seconds, then the card fades out.
+A text box on the phone, under the tiles, with a thin arrow key beside it as tall as the box. The arrow puts the text in a card in the middle of the Mac's screen: ground color, 32px corners, 60% of the screen's width and height. The text is ink, semibold, as large as fits (up to 120pt). A ribbed bar along the bottom empties over 4 seconds, then the card fades out.
 
-While **hold** is pressed the card stays and the bar stays full; letting go fades it out. Holding after the card has gone brings back the last message. The phone renews the hold every second and the Mac drops it after 2.5 seconds without a renewal, so a lost connection can't leave the card up. The x button, or a click on the card, hides it at once.
+While the card is up, the phone shows the same text above the box in a card of its own, with the countdown, a hold key (a hand) inside the card and a hide key (x) beside it. Both appear only while there's a message. While hold is pressed the card stays and the bar stays full; letting go fades it out. The phone renews the hold every second and the Mac drops it after 2.5 seconds without a renewal, so a lost connection can't leave the card up. The x, or a click on the card on the Mac, hides it at once.
 
 While the card is up, the phone shows the same text above the text box, in a tile with the same ribbed countdown bar (full while held). It goes away when the Mac reports the card gone, so the phone and the Mac always agree.
 

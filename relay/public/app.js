@@ -24,6 +24,7 @@ const ICON = {
   lowPower: svg('<rect x="2.5" y="7" width="17" height="10" rx="2"/><path d="M22 10.5v3M5.5 10v4"/>'),
   output: svg('<rect x="6" y="2.5" width="12" height="19" rx="2"/><circle cx="12" cy="14" r="3.5"/><path d="M12 7h.01"/>'),
   mic: svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),
+  arrow: svg('<path d="M4 12h16M14 6l6 6-6 6"/>'),
   close: svg('<path d="M6 6l12 12M18 6 6 18"/>'),
   message: svg('<path d="M4 5h16v11H9l-5 4z"/>'),
   hand: svg('<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11V4.5a1.5 1.5 0 0 1 3 0V12M14 11.5V6a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6h-.5a6 6 0 0 1-4.8-2.4L3.4 14.6a1.5 1.5 0 0 1 2.3-1.9L8 15"/>'),
@@ -393,18 +394,20 @@ let shownMessage = null; // id of the message whose countdown is running
 function messageSection() {
   return `
     <section class="message" aria-label="Message on the Mac">
-      <div class="on-mac" id="onmac" role="group" aria-label="On the Mac's screen" hidden>
-        <p id="onmactext"></p>
-        <div class="countdown"><div id="onmacleft"></div></div>
+      <div class="shown" id="onmac" role="group" aria-label="On the Mac's screen" hidden>
+        <div class="on-mac">
+          <div class="on-mac-text">
+            <p id="onmactext"></p>
+            <div class="countdown"><div id="onmacleft"></div></div>
+          </div>
+          <button type="button" class="key icon" id="holdmessage" aria-label="hold message on screen" aria-pressed="false">${ICON.hand}</button>
+        </div>
+        <button type="button" class="key icon" id="hidemessage" aria-label="hide message">${ICON.close}</button>
       </div>
       <form id="messageform">
         <textarea id="messagetext" name="message" rows="3" maxlength="${MESSAGE_MAX}"
           aria-label="Message for the Mac" placeholder="Message for the Mac"></textarea>
-        <div class="message-actions">
-          <button type="submit" class="key" id="showmessage">${ICON.message}<span>show</span></button>
-          <button type="button" class="key" id="holdmessage" aria-pressed="false">${ICON.hand}<span>hold</span></button>
-          <button type="button" class="key icon" id="hidemessage" aria-label="hide message">${ICON.close}</button>
-        </div>
+        <button type="submit" class="key icon" id="showmessage" aria-label="show on the Mac">${ICON.arrow}</button>
       </form>
     </section>`;
 }
@@ -413,9 +416,7 @@ function updateMessage() {
   const text = document.getElementById("messagetext");
   if (!text) return;
   document.getElementById("showmessage").disabled = !online || !text.value.trim();
-  document.getElementById("holdmessage").disabled = !online;
   const m = online ? (state || {}).message : null;
-  document.getElementById("hidemessage").disabled = !m;
 
   // The message the Mac is showing, with the same countdown, until the Mac says it's gone.
   const box = document.getElementById("onmac");

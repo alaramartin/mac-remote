@@ -101,17 +101,32 @@ final class RelayClient: NSObject, URLSessionWebSocketDelegate {
     private func handle(_ text: String) {
         guard let msg = try? JSONDecoder().decode(Incoming.self, from: Data(text.utf8)),
               msg.type == "command", let id = msg.id, let wire = msg.command else { return }
+        let command: Command
+        do { command = try wire.command() } catch { return finish(id, wire.action, nil, error) }
+        switch command {
+        case .output, .input:
+            let action = wire.action
+            // Connecting a Bluetooth device waits for it, so this runs off the main thread.
+            DispatchQueue.global(qos: .userInitiated).async {
+                let failure: Error? = { do { try command.apply(); return nil } catch { return error } }()
+                DispatchQueue.main.async { self.finish(id, action, command, failure) }
+            }
+        default:
+            let failure: Error? = { do { try command.apply(); return nil } catch { return error } }()
+            finish(id, wire.action, command, failure)
+        }
+    }
+
+    private func finish(_ id: String, _ action: String, _ command: Command?, _ failure: Error?) {
         var reply: [String: Any] = ["type": "result", "id": id]
-        do {
-            let command = try wire.command()
-            try command.apply()
-            reply["ok"] = true
-            onCommand?(wire.action, true)
-            onApplied?(command)
-        } catch {
+        if let failure {
             reply["ok"] = false
-            reply["error"] = "\(error)"
-            onCommand?("\(wire.action): \(error)", false)
+            reply["error"] = "\(failure)"
+            onCommand?("\(action): \(failure)", false)
+        } else if let command {
+            reply["ok"] = true
+            onCommand?(action, true)
+            onApplied?(command)
         }
         send(json: reply)
         // Report the change right away rather than on the next tick.

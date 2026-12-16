@@ -22,6 +22,8 @@ const ICON = {
   nightShift: svg('<path d="M3 17h18M6 17a6 6 0 0 1 12 0M12 5v2M5.6 9.6l1.4 1.4M18.4 9.6 17 11M7 21h10"/>'),
   dark: svg('<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>'),
   lowPower: svg('<rect x="2.5" y="7" width="17" height="10" rx="2"/><path d="M22 10.5v3M5.5 10v4"/>'),
+  output: svg('<rect x="6" y="2.5" width="12" height="19" rx="2"/><circle cx="12" cy="14" r="3.5"/><path d="M12 7h.01"/>'),
+  mic: svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),
   close: svg('<path d="M6 6l12 12M18 6 6 18"/>'),
   message: svg('<path d="M4 5h16v11H9l-5 4z"/>'),
   hand: svg('<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11V4.5a1.5 1.5 0 0 1 3 0V12M14 11.5V6a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6h-.5a6 6 0 0 1-4.8-2.4L3.4 14.6a1.5 1.5 0 0 1 2.3-1.9L8 15"/>'),
@@ -33,7 +35,8 @@ let online = false;
 let lastSeen = null;
 let socket = null;
 let fault = "";
-let armed = null;       // "sleep" or "wifi" while waiting for a second tap or a choice
+let armed = null;       // "sleep", "wifi", "output" or "input" while waiting for a second tap or a choice
+let connecting = null;  // { name, timer } while a Bluetooth output connects
 let dragging = null;    // slider being dragged, so incoming state doesn't fight the finger
 let retry = 0;
 let nextId = 1;
@@ -170,8 +173,9 @@ function connect() {
       lastSeen = msg.at;
       if (msg.state) state = msg.state;
       if (!dragging) render();
-    } else if (msg.type === "result" && !msg.ok) {
-      setFault(msg.error);
+    } else if (msg.type === "result") {
+      if (connecting && msg.id === connecting.id) { clearTimeout(connecting.timer); connecting = null; render(); }
+      if (!msg.ok) setFault(msg.error);
     }
   };
   socket.onclose = async () => {
@@ -190,7 +194,9 @@ document.addEventListener("visibilitychange", () => {
 function send(action, value, confirm) {
   if (!socket || socket.readyState !== WebSocket.OPEN) return setFault("Not connected yet.");
   const command = value === undefined ? { action } : { action, value };
-  socket.send(JSON.stringify({ type: "command", id: String(nextId++), command, ...(confirm ? { confirm } : {}) }));
+  const id = String(nextId++);
+  socket.send(JSON.stringify({ type: "command", id, command, ...(confirm ? { confirm } : {}) }));
+  return id;
 }
 
 function setFault(text) {
@@ -245,6 +251,33 @@ function key(id, label, icon, pressed, extra = "") {
   return `<button class="key${extra}${armed === id ? " armed" : ""}" id="${id}"${p}${online ? "" : " disabled"}>${icon}<span>${label}</span></button>`;
 }
 
+// MARK: Sound devices
+
+const KIND = { builtIn: "built-in", bluetooth: "bluetooth", usb: "USB", hdmi: "display", airplay: "AirPlay", virtual: "virtual" };
+
+function outputLabel(s) {
+  if (connecting && s.output !== connecting.name) return `connecting to ${connecting.name}…`;
+  return s.output || "output";
+}
+
+/** A tile that opens the list of speakers or microphones. */
+function deviceKey(id, kind, label, icon) {
+  return `<button class="key${armed === id ? " armed" : ""}" id="${id}" aria-label="${kind}: ${escapeHTML(label)}"
+    aria-expanded="${armed === id}"${online ? "" : " disabled"}>${icon}<span>${escapeHTML(label)}</span></button>`;
+}
+
+function deviceList(action, s) {
+  const list = (action === "output" ? s.outputs : s.inputs) || [];
+  const current = action === "output" ? s.outputID : s.inputID;
+  const items = list.map((d) => {
+    const kind = d.connected ? KIND[d.kind] || "" : "connect";
+    return `<li><button class="device" data-device="${action}" data-id="${escapeHTML(d.id)}" data-name="${escapeHTML(d.name)}"
+      data-connected="${d.connected}" aria-pressed="${d.id === current}">
+      <span>${escapeHTML(d.name)}</span><span class="kind">${kind}</span></button></li>`;
+  }).join("");
+  return `<ul class="devices" aria-label="${action === "output" ? "Outputs" : "Inputs"}">${items}</ul>`;
+}
+
 function render() {
   const s = state || {};
   const status = online
@@ -270,7 +303,7 @@ function render() {
   document.getElementById("controls").innerHTML = `
     <header>
       <h1>MacBook Pro</h1>
-      <p class="status">${status}<span>${batteryText(s.battery)}</span>${s.output && online ? `<span>${escapeHTML(s.output)}</span>` : ""}</p>
+      <p class="status">${status}<span>${batteryText(s.battery)}</span></p>
     </header>
 
     <section class="strips" aria-label="Sliders">
@@ -288,6 +321,11 @@ function render() {
     </section>
 
     <section class="keys" aria-label="Settings">
+      <div class="row wide" role="group" aria-label="Sound">
+        ${deviceKey("output", "output", outputLabel(s), ICON.output)}
+        ${deviceKey("input", "input", s.input || "input", ICON.mic)}
+      </div>
+      ${armed === "output" || armed === "input" ? deviceList(armed, s) : ""}
       <div class="row wide" role="group" aria-label="Connections">
         ${key("wifi", s.wifi && s.wifiNetwork ? `wi-fi, ${escapeHTML(s.wifiNetwork)}` : "wi-fi", ICON.wifi, s.wifi)}
         ${key("bluetooth", "bluetooth", ICON.bluetooth, s.bluetooth)}
@@ -442,6 +480,9 @@ function wire() {
       } else if (id === "wifi") {
         if (s.wifi) { armed = armed === "wifi" ? null : "wifi"; render(); }
         else send("wifiOn");
+      } else if (id === "output" || id === "input") {
+        armed = armed === id ? null : id;
+        render();
       } else if (id === "sleep") {
         armed = armed === "sleep" ? null : "sleep";
         render();
@@ -456,6 +497,16 @@ function wire() {
   app.querySelectorAll("[data-wifi]").forEach((b) => (b.onclick = () => {
     armed = null;
     send("wifiOffFor", Number(b.dataset.wifi));
+    render();
+  }));
+  app.querySelectorAll("[data-device]").forEach((b) => (b.onclick = () => {
+    const { device, id, name } = b.dataset;
+    armed = null;
+    const sent = send(device, id);
+    if (sent && b.dataset.connected === "false") {
+      clearTimeout(connecting?.timer);
+      connecting = { id: sent, name, timer: setTimeout(() => { connecting = null; render(); }, 31000) };
+    }
     render();
   }));
   app.querySelectorAll("[data-sleep]").forEach((b) => (b.onclick = () => { armed = null; send("sleep"); render(); }));

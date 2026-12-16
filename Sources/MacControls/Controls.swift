@@ -5,6 +5,11 @@ public struct MacState: Codable, Equatable {
     public var volume: Double?
     public var muted: Bool?
     public var output: String?
+    public var outputID: String?
+    public var outputs: [AudioDevice]
+    public var input: String?
+    public var inputID: String?
+    public var inputs: [AudioDevice]
     public var brightness: Double?
     public var keyboardBrightness: Double?
     public var nightShift: Bool?
@@ -24,6 +29,11 @@ public struct MacState: Codable, Equatable {
             volume: (try? Audio.volume()) ?? nil,
             muted: (try? Audio.muted()) ?? nil,
             output: try? Audio.outputName(),
+            outputID: Audio.outputID(),
+            outputs: Audio.outputs(),
+            input: Audio.inputName(),
+            inputID: Audio.inputID(),
+            inputs: Audio.inputs(),
             brightness: try? Display.brightness(),
             keyboardBrightness: try? Display.keyboardBrightness(),
             nightShift: try? Display.nightShift(),
@@ -41,7 +51,7 @@ public struct MacState: Codable, Equatable {
 }
 
 /// The fixed list of things the phone may ask for. Nothing else can run.
-public enum Command: Codable, Equatable {
+public enum Command: Codable, Equatable, Sendable {
     case volume(Double)
     case mute(Bool)
     case brightness(Double)
@@ -61,6 +71,9 @@ public enum Command: Codable, Equatable {
     /// Text for the Mac Remote app to show in the middle of the screen.
     case message(String)
     case hideMessage
+    /// Default speaker or microphone, by AudioDevice.id. A Bluetooth output may take seconds to connect.
+    case output(String)
+    case input(String)
     /// Keeps the message up while true. The phone renews it every second while the button is held.
     case holdMessage(Bool)
 
@@ -82,6 +95,8 @@ public enum Command: Codable, Equatable {
         case .screenSaver(let on): try Power.setScreenSaver(on)
         case .sleep: try Power.sleep()
         case .media(let c): try Media.send(c)
+        case .output(let id): try Audio.setOutput(id)
+        case .input(let id): try Audio.setInput(id)
         case .message, .hideMessage, .holdMessage: break   // drawn by the Mac Remote app, nothing to change in macOS
         }
     }

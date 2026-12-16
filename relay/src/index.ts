@@ -30,6 +30,7 @@ type Pending = { resolve: (r: { ok: boolean; error?: string }) => void; timer: R
 const SESSION_COOKIE = "__Host-mr_session";
 const SESSION_DAYS = 30;
 const COMMAND_TIMEOUT_MS = 6000;
+const CONNECT_TIMEOUT_MS = 30_000; // switching to a Bluetooth output waits for it to connect
 const MAC_STALE_MS = 60_000; // the Mac pings every 20 s
 const CONFIRM_MS = 60_000; // a passkey confirmation is good for one command within this time
 
@@ -373,7 +374,7 @@ export class MacRoom extends DurableObject<Env> {
       const timer = setTimeout(() => {
         this.pending.delete(id);
         resolve({ ok: false, error: "Mac didn't answer" });
-      }, COMMAND_TIMEOUT_MS);
+      }, command.action === "output" ? CONNECT_TIMEOUT_MS : COMMAND_TIMEOUT_MS);
       this.pending.set(id, { resolve, timer });
     });
     mac.send(JSON.stringify({ type: "command", id, command }));

@@ -52,6 +52,9 @@ public struct WireCommand: Decodable {
             guard !text.isEmpty, text.count <= 280 else { throw ControlError("message needs 1 to 280 characters") }
             return .message(text)
         case "hideMessage": return .hideMessage
+        case "output", "input":
+            guard case .string(let id)? = value, !id.isEmpty, id.count <= 200 else { throw ControlError("\(action) needs a device id") }
+            return action == "output" ? .output(id) : .input(id)
         case "holdMessage": return .holdMessage(try flag())
         default: throw ControlError("unknown action \(action)")
         }

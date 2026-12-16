@@ -42,6 +42,10 @@ struct HUDContent: Equatable {
             case .previous: return HUDContent(icon: .symbol("backward"), title: "back")
             case .play, .pause, .toggle: return HUDContent(icon: .symbol("playpause"), title: "play / pause")
             }
+        case .output:
+            return HUDContent(icon: .symbol("hifispeaker"), title: "output", state: (try? Audio.outputName()) ?? "", lit: false)
+        case .input:
+            return HUDContent(icon: .symbol("mic"), title: "input", state: Audio.inputName() ?? "", lit: false)
         case .screenSaver(false), .displayOff(false):
             return HUDContent(icon: .symbol("display"), title: "screen on")
         case .screenSaver(true), .displayOff(true), .lock, .sleep, .message, .hideMessage, .holdMessage:

@@ -32,6 +32,7 @@ MacBook Pro                      ● online  71%
 [|||||ribbed|||  volume              42][mute]
 [||| keyboard                            20]
 [   ◀◀   ] [   ▶ II   ] [   ▶▶   ]          media, icons only, slider height
+[  output name  ] [   input name    ]       sound; a tap opens the device list below
 [     wi-fi     ] [    bluetooth    ]       connections
 [night shift] [dark] [screen saver] [screen off]   display
 [keep awake] [low power] [lock] [sleep]            power
@@ -42,6 +43,10 @@ Control Center shortcuts / sign out
 ```
 
 Tile rows are grouped by what they do, with more space between groups than between tiles.
+
+## Sound devices
+
+The output and input tiles show the current device's name. Tapping one opens a list of rows under it (52px, tile color, 12px corners): the device name, and on the right what it is (built-in, bluetooth, USB) or "connect" for a paired Bluetooth device that isn't connected. The current device has the ribbed fill. While a Bluetooth device connects, the output tile reads "connecting to …".
 
 ## Overlay on the Mac
 

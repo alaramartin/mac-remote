@@ -211,6 +211,32 @@ h1 {
 
 /* Messages, setup and the bottom section */
 
+/* Speakers and microphones, opened from the sound tiles. */
+
+.devices { list-style: none; margin: -6px 0 0; padding: 0; display: grid; gap: 6px; }
+.device {
+  appearance: none;
+  border: 0;
+  width: 100%;
+  min-height: 52px;
+  border-radius: 12px;
+  background: var(--tile);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.device .kind { flex: none; font-size: 13px; color: var(--ink-soft); }
+.device[aria-pressed="true"] { background: var(--ribbed); color: var(--on-ink); font-weight: 600; }
+.device[aria-pressed="true"] .kind { color: var(--on-ink); }
+.device:active { transform: scale(0.98); }
+
 /* Message on the Mac's screen. */
 
 .message { margin-top: 22px; }

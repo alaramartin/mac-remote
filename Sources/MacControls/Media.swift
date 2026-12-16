@@ -1,6 +1,6 @@
 import Foundation
 
-public enum MediaCommand: String, Codable, CaseIterable {
+public enum MediaCommand: String, Codable, CaseIterable, Sendable {
     case play, pause, toggle, next, previous
 
     var code: Int32 {

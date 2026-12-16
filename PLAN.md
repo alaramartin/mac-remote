@@ -62,7 +62,7 @@ Each control has a way to set it and a way to read it back (for live state). "Ro
 | Screen off | `pmset displaysleepnow` (Mac stays awake and online) | n/a |
 | Sleep now | `pmset sleepnow` | n/a (Mac goes offline) |
 | Volume, mute | CoreAudio on the default output device | CoreAudio, with a listener so changes made on the Mac show up too |
-| Output device | CoreAudio | CoreAudio |
+| Output and input device | CoreAudio default output/input device; for a paired Bluetooth device that isn't connected, IOBluetooth `openConnection` first, then wait for it to appear | CoreAudio device list, plus IOBluetooth paired audio devices |
 | Display brightness | Private DisplayServices `DisplayServicesSetBrightness` | `DisplayServicesGetBrightness` |
 | Keyboard backlight | Private CoreBrightness `KeyboardBrightnessClient` | same |
 | Wi-Fi on/off | CoreWLAN `CWInterface.setPower` | CoreWLAN, plus current network name |

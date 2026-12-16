@@ -3,7 +3,7 @@
 export type State = Record<string, unknown>;
 export type Command = { action: string; value?: number | boolean | string };
 
-type Kind = "fraction" | "bool" | "minutes" | "none" | "media" | "text";
+type Kind = "fraction" | "bool" | "minutes" | "none" | "media" | "text" | "device";
 
 const ACTIONS: Record<string, Kind> = {
   volume: "fraction",
@@ -25,6 +25,8 @@ const ACTIONS: Record<string, Kind> = {
   message: "text",
   hideMessage: "none",
   holdMessage: "bool",
+  output: "device",
+  input: "device",
 };
 
 // State field that holds each toggle's current value, for "toggle" requests.
@@ -80,6 +82,10 @@ export function resolveCommand(input: unknown, state: State | null): Command {
       const text = typeof value === "string" ? value.trim() : "";
       if (!text || text.length > MESSAGE_MAX) throw new Error(`${action} needs text of 1 to ${MESSAGE_MAX} characters`);
       return { action, value: text };
+    }
+    case "device": {
+      if (typeof value !== "string" || !value || value.length > 200) throw new Error(`${action} needs a device id`);
+      return { action, value };
     }
     case "none":
       return { action };

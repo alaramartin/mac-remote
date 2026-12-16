@@ -79,7 +79,7 @@ public enum Command: Codable, Equatable, Sendable {
     case input(String)
     /// Keeps the message up while true. The phone renews it every second while the button is held.
     case holdMessage(Bool)
-    /// Closes the notification banners and alerts on screen.
+    /// Moves the notification banners and alerts on screen into Notification Center.
     case dismissNotifications
 
     public func apply() throws {

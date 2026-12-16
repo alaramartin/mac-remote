@@ -1,54 +1,95 @@
 import AppKit
 import ApplicationServices
 
-/// Closes notification banners and alerts on screen, through the Close action that
-/// Notification Center gives each one in the accessibility tree.
+/// Hides notification banners and alerts on screen. Each one is dragged off to the right,
+/// as with the mouse, which keeps it in Notification Center. Its Close action would delete it,
+/// so that is only used for one that won't move.
 public enum Notifications {
     static let bundleID = "com.apple.notificationcenterui"
 
-    /// Closes every notification on screen and returns how many it closed.
+    /// Hides every notification on screen and returns how many it hid.
     /// Needs Accessibility permission; the first refusal opens the system prompt for it.
     @discardableResult
     public static func dismiss() throws -> Int {
         guard AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary) else {
             throw ControlError("Mac Remote needs Accessibility access: System Settings, Privacy & Security, Accessibility")
         }
-        guard let pid = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first?.processIdentifier
-        else { return 0 }
-        let app = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(app, 2)
+        guard let app = application() else { return 0 }
+        let pointer = CGEvent(source: nil)?.location
+        defer { if let pointer { CGWarpMouseCursorPosition(pointer) } }
 
-        var closed = 0
-        for window in children(app, "AXWindows") {
-            visit(window) { element in
-                guard (string(element, "AXSubrole"))?.hasPrefix("AXNotificationCenter") == true,
-                      let action = closeAction(element) else { return false }
-                if AXUIElementPerformAction(element, action as CFString) == .success { closed += 1 }
-                return true   // a closed stack takes its children with it
+        var hidden = 0
+        var tried = Set<String>()
+        // Banners queue up: hiding one can bring in the next, so look again after each.
+        for _ in 0..<8 {
+            guard let (element, frame) = notifications(in: app).first else { break }
+            // Each notification has its own identifier, so the next banner in the same spot isn't mistaken for this one.
+            let id = string(element, "AXIdentifier") ?? string(element, "AXDescription") ?? ""
+            if tried.contains(id) {
+                // Still there after a drag: close it instead.
+                if let action = closeAction(element) { AXUIElementPerformAction(element, action as CFString) }
+            } else {
+                tried.insert(id)
+                drag(frame)
             }
+            hidden += 1
+            usleep(250_000)
         }
-        return closed
+        return hidden
     }
 
-    /// The app name of each notification on screen, newest first. Empty without Accessibility access.
-    public static func onScreen() -> [String] {
-        guard AXIsProcessTrusted(),
-              let pid = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first?.processIdentifier
-        else { return [] }
+    /// Presses on the banner and drags it 300 points right, then lets go.
+    static func drag(_ frame: CGRect) {
+        let start = CGPoint(x: frame.midX, y: frame.midY)
+        func post(_ type: CGEventType, _ x: CGFloat) {
+            CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: CGPoint(x: x, y: start.y), mouseButton: .left)?
+                .post(tap: .cghidEventTap)
+            usleep(10_000)
+        }
+        post(.leftMouseDown, start.x)
+        for step in 1...20 { post(.leftMouseDragged, start.x + CGFloat(step * 15)) }
+        post(.leftMouseUp, start.x + 300)
+    }
+
+    static func application() -> AXUIElement? {
+        guard let pid = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first?.processIdentifier
+        else { return nil }
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 0.5)
-        var apps: [String] = []
+        return app
+    }
+
+    /// Each notification or stack on screen, with its frame in screen coordinates.
+    static func notifications(in app: AXUIElement) -> [(AXUIElement, CGRect)] {
+        var found: [(AXUIElement, CGRect)] = []
         for window in children(app, "AXWindows") {
             visit(window) { element in
                 guard (string(element, "AXSubrole"))?.hasPrefix("AXNotificationCenter") == true,
                       closeAction(element) != nil else { return false }
-                // The description reads "App, Title, Body".
-                let description = string(element, "AXDescription") ?? ""
-                apps.append(description.components(separatedBy: ", ").first ?? "")
-                return true
+                found.append((element, frame(element)))
+                return true   // a stack's children go with it
             }
         }
-        return apps
+        return found
+    }
+
+    static func frame(_ e: AXUIElement) -> CGRect {
+        var origin = CGPoint.zero, size = CGSize.zero
+        var value: AnyObject?
+        if AXUIElementCopyAttributeValue(e, "AXPosition" as CFString, &value) == .success, let v = value {
+            AXValueGetValue(v as! AXValue, .cgPoint, &origin)
+        }
+        if AXUIElementCopyAttributeValue(e, "AXSize" as CFString, &value) == .success, let v = value {
+            AXValueGetValue(v as! AXValue, .cgSize, &size)
+        }
+        return CGRect(origin: origin, size: size)
+    }
+
+    /// The app name of each notification on screen, newest first. Empty without Accessibility access.
+    public static func onScreen() -> [String] {
+        guard AXIsProcessTrusted(), let app = application() else { return [] }
+        // The description reads "App, Title, Body".
+        return notifications(in: app).map { string($0.0, "AXDescription")?.components(separatedBy: ", ").first ?? "" }
     }
 
     /// "Clear All" on a stack, "Close" on a single notification. Custom action names look like

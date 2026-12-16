@@ -9,7 +9,7 @@ usage: mr                         print state as JSON
        mr wifi-off <minutes> | wifi-on | lock | sleep
        mr screen-off on|off | screensaver on|off
        mr media play|pause|toggle|next|previous
-       mr dismiss                     close the notifications on screen
+       mr dismiss                     move the notifications on screen into Notification Center
        mr output <id> | input <id>   ids from "outputs" and "inputs" in the state
        mr pair <relay url>            store the relay URL, and read the Mac token from stdin
 """

@@ -44,7 +44,7 @@ Control Center shortcuts / sign out
 
 Tile rows are grouped by what they do, with more space between groups than between tiles.
 
-While the Mac has notifications on screen, a ribbed bar slides up pinned to the bottom of the phone: "dismiss Messages notification", or "dismiss 3 notifications". Tapping it closes them, and the bar goes away when they're gone. It floats over the page so nothing above it moves when it appears.
+While the Mac has notifications on screen, a ribbed bar slides up pinned to the bottom of the phone: "dismiss Messages notification", or "dismiss 3 notifications". Tapping it slides them off the screen into Notification Center, where they stay, and the bar goes away. It floats over the page so nothing above it moves when it appears.
 
 ## Sound devices
 

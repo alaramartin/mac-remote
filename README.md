@@ -1,6 +1,6 @@
 # Mac Remote
 
-Control this Mac from your phone: brightness, volume, sound output and input (including connecting paired Bluetooth headphones and speakers), keyboard light, lock, screen saver, screen off, sleep, media keys, Wi-Fi, Bluetooth, Night Shift, dark mode, Low Power Mode and keep awake, with live state. You can also close the notifications on the Mac's screen, and type a message on the phone to show in the middle of it. Works from any network while the Mac is awake.
+Control this Mac from your phone: brightness, volume, sound output and input (including connecting paired Bluetooth headphones and speakers), keyboard light, lock, screen saver, screen off, sleep, media keys, Wi-Fi, Bluetooth, Night Shift, dark mode, Low Power Mode and keep awake, with live state. You can also send the notifications on the Mac's screen to Notification Center, and type a message on the phone to show in the middle of it. Works from any network while the Mac is awake.
 
 Three parts:
 

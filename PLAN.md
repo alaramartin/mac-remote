@@ -53,34 +53,29 @@ Code: `relay/` (Worker, Durable Object and the phone page in `relay/public`). De
 
 ## Controls
 
-Each control has a way to set it and a way to read it back (for live state). "Root" means it goes through the helper.
+Each control has a way to set it and a way to read it back (for live state). "Root" means `sudo -n`, allowed for that one command by the sudoers rule (see Pieces).
 
 | Control | Set | Read |
 |---|---|---|
-| Lock screen | Private `SACLockScreenImmediate` (login.framework), or `pmset displaysleepnow` with "require password immediately" | `CGSessionCopyCurrentDictionary` → `CGSSessionScreenIsLocked` |
+| Lock screen | Private `SACLockScreenImmediate` (login.framework) | `CGSessionCopyCurrentDictionary` → `CGSSessionScreenIsLocked` |
 | Screen saver | `SACScreenSaverStartNow` / `SACScreenSaverStopNow` in the private login framework (locks after the "require password" delay in Lock Screen settings) | n/a |
 | Screen off | `pmset displaysleepnow` (Mac stays awake and online) | n/a |
 | Sleep now | `pmset sleepnow` | n/a (Mac goes offline) |
-| Volume, mute | CoreAudio on the default output device | CoreAudio, with a listener so changes made on the Mac show up too |
+| Volume, mute | CoreAudio on the default output device | CoreAudio, checked every second so changes made on the Mac show up too |
 | Output and input device | CoreAudio default output/input device; for a paired Bluetooth device that isn't connected, IOBluetooth `openConnection` first, then wait for it to appear | CoreAudio device list, plus IOBluetooth paired audio devices |
 | Display brightness | Private DisplayServices `DisplayServicesSetBrightness` | `DisplayServicesGetBrightness` |
 | Keyboard backlight | Private CoreBrightness `KeyboardBrightnessClient` | same |
 | Wi-Fi on/off | CoreWLAN `CWInterface.setPower` | CoreWLAN, plus current network name |
 | Bluetooth on/off | Private `IOBluetoothPreferenceSetControllerPowerState` | `IOBluetoothPreferenceGetControllerPowerState` |
-| Dark mode | Private SkyLight `SLSSetAppearanceThemeLegacy` | `defaults read -g AppleInterfaceStyle` / `NSApp.effectiveAppearance` |
+| Dark mode | Private SkyLight `SLSSetAppearanceThemeLegacy` | `SLSGetAppearanceThemeLegacy` |
 | Night Shift | Private CoreBrightness `CBBlueLightClient` | same |
-| Do Not Disturb / Focus | Run a macOS shortcut with `shortcuts run` (no public API to set Focus) | Read `~/Library/DoNotDisturb/DB/Assertions.json` (needs Full Disk Access) |
 | Low Power Mode | Root: `pmset -a lowpowermode 1` | `ProcessInfo.isLowPowerModeEnabled` |
-| Media play/pause/next | Private MediaRemote `MRMediaRemoteSendCommand` | Now-playing title (private MediaRemote, best effort) |
+| Media play/pause/next | Private MediaRemote `MRMediaRemoteSendCommand` | n/a |
 | Battery | n/a | IOKit power sources: %, charging, time left |
 | Keep awake (lid open) | IOKit power assertion, like `caffeinate` | whether our assertion is held |
 | Dismiss notifications | Find each `AXNotificationCenter…` element in Notification Center's window (Accessibility) and drag it off to the right with synthetic mouse events, which keeps it in Notification Center. Its Close action deletes it, so that's only the fallback for one that won't move. Needs the Accessibility permission | App names of the notifications on screen, from the same elements, checked every 0.4 s |
 | Message on screen | Mac Remote's own centered overlay window (`message`, `holdMessage`, `hideMessage`) | whether the card is up |
-| Restart, shut down | AppleScript to System Events (asks apps to save) | n/a |
-
-Wi-Fi off is a trap: if Wi-Fi is the only connection, turning it off cuts the Mac off from the relay and it can't be turned back on remotely. The plan is to refuse "Wi-Fi off" unless another network (Ethernet, iPhone USB) is up, or to accept it only as "Wi-Fi off for N minutes" with the Mac turning it back on by itself.
-
-Lock needs the Accessibility permission if we end up simulating Ctrl-Cmd-Q, so the private call is preferred.
+| Restart, shut down (to do) | AppleScript to System Events (asks apps to save) | n/a |
 
 ## Mac awake
 
@@ -97,9 +92,9 @@ The Mac needs to be awake with the lid open and online (Wi-Fi, Ethernet or a hot
 5. **Phone web app.** One screen of tiles in the layout of Control Center: sliders for volume and brightness, toggles for the rest, the "last seen" line. Installable to the home screen.
 6. **Control Center page.** A set of iOS shortcuts, one per button, and short instructions for adding them as Control Center controls.
 
-## Open questions
+## To do
 
-- Do Not Disturb / Focus and the now-playing title aren't built yet.
+- Restart and shut down from the phone and Control Center, through System Events so apps get to save first. Not built, since it can't be tried without restarting the Mac.
 
 ## Code
 
